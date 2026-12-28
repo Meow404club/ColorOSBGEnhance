@@ -6,7 +6,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.frostwork.bgenhance.ModuleApplication;
@@ -17,6 +16,7 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +66,6 @@ public final class FeatureSettingsActivity extends AppCompatActivity {
         if (FeatureCatalog.forGroup(group).isEmpty()) {
             group = FeatureCatalog.GROUP_FAST_CLEAR;
         }
-        if (!ensureCustomMode()) return;
         toolbar.setNavigationOnClickListener(v -> finish());
         ((TextView) findViewById(R.id.page_title)).setText(FeatureCatalog.titleForGroup(group));
         ((TextView) findViewById(R.id.page_subtitle)).setText(FeatureCatalog.subtitleForGroup(group));
@@ -97,7 +96,6 @@ public final class FeatureSettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!ensureCustomMode()) return;
         if (!ModuleApplication.isConfigSynced(this)) {
             ModuleSettings.notifyConfigChanged(this);
         }
@@ -318,13 +316,18 @@ public final class FeatureSettingsActivity extends AppCompatActivity {
 
     private void persist(FeatureCatalog.FeatureSpec spec, SettingSwitchRow row, boolean checked) {
         if (row != null) row.setCheckedSilently(checked);
-        if (!isCustomMode()) {
-            if (row != null) row.setCheckedSilently(!checked);
-            Toast.makeText(this, R.string.custom_mode_required, Toast.LENGTH_SHORT).show();
-            finish();
-            return;
+        boolean saved;
+        if (GlobalPolicyPresets.isKillKey(spec.prefKey)) {
+            saved = ModuleSettings.setBoolean(this, spec.prefKey, checked);
+            if (saved) {
+                GlobalPolicyPresets.KillLevel derived = GlobalPolicyPresets.deriveGlobalKillLevel(
+                        this, this::isNotApplicable);
+                ModuleSettings.setString(
+                        this, ModuleSettings.KEY_ACTIVE_PRESET, derived.wireValue());
+            }
+        } else {
+            saved = ModuleSettings.setBoolean(this, spec.prefKey, checked);
         }
-        boolean saved = ModuleSettings.setBoolean(this, spec.prefKey, checked);
         if (saved) {
             lastLocalEditElapsedMs = SystemClock.elapsedRealtime();
             scheduleSettledHookRefresh(SETTLED_REFRESH_DELAY_MS);
@@ -446,17 +449,7 @@ public final class FeatureSettingsActivity extends AppCompatActivity {
                 && hookStatus.isExplicitlyUnavailable(spec.hookTargetId);
     }
 
-    private boolean isCustomMode() {
-        return ModuleSettings.PRESET_CUSTOM.equals(ModuleSettings.getLocalString(
-                this, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED));
-    }
-
-    private boolean ensureCustomMode() {
-        if (isCustomMode()) return true;
-        if (!isFinishing()) {
-            Toast.makeText(this, R.string.custom_mode_required, Toast.LENGTH_SHORT).show();
-            finish();
-        }
-        return false;
+    private boolean isNotApplicable(String hookTargetId) {
+        return hookStatus != null && hookStatus.isNotApplicable(hookTargetId);
     }
 }

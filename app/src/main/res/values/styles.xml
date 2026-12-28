@@ -171,4 +171,29 @@
         <item name="backgroundTint">@color/selector_segmented_bg</item>
         <item name="strokeColor">@color/popup_stroke</item>
     </style>
+
+    <style name="Widget.ColorOSBgEnhance.DiscreteSlider" parent="Widget.Material3.Slider">
+        <item name="labelBehavior">gone</item>
+        <item name="tickVisible">true</item>
+        <item name="trackHeight">6dp</item>
+        <item name="thumbRadius">10dp</item>
+        <item name="haloRadius">18dp</item>
+        <item name="trackColorActive">?attr/colorPrimary</item>
+        <item name="trackColorInactive">@color/divider</item>
+        <item name="thumbColor">?attr/colorPrimary</item>
+        <item name="tickColorActive">@color/card_bg</item>
+        <item name="tickColorInactive">@color/item_summary</item>
+    </style>
+
+    <style name="Widget.ColorOSBgEnhance.FilterChip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:textSize">13sp</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="chipCornerRadius">10dp</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">@color/card_stroke</item>
+        <item name="chipBackgroundColor">@color/card_bg</item>
+        <item name="android:textColor">@color/item_title</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+    </style>
 </resources>

@@ -67,6 +67,14 @@
                 android:text="@string/residency_freeze_preload" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/residency_freeze_android"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/android_freeze_title"
+                android:visibility="gone" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/residency_freeze_custom_timing"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

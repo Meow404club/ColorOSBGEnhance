@@ -14,7 +14,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="56dp"
+            android:minHeight="?attr/actionBarSize"
             android:background="@color/page_bg"
             app:navigationContentDescription="@string/back"
             app:navigationIcon="@drawable/ic_arrow_back"

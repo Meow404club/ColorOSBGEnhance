@@ -37,6 +37,14 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.GlobalKillSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.GlobalFreezeSettingsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.FeatureSettingsActivity"
             android:exported="false" />
 

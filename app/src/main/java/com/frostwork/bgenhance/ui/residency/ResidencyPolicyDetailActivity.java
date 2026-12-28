@@ -11,6 +11,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.frostwork.bgenhance.HookTargetIds;
 import com.frostwork.bgenhance.R;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.FreezePolicy;
 import com.frostwork.bgenhance.residency.model.KillPolicy;
 import com.frostwork.bgenhance.residency.model.RefreezeMode;
@@ -42,6 +43,8 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
 
     private String packageName;
     private int userId;
+    private boolean globalFreezeMode;
+    private boolean initialBlockAndroidFreeze;
     private ResidencyPolicyEditorContract.Section section;
     private ResidencyPolicyDraft initialDraft;
     private ResidencyPolicyDraft draft;
@@ -75,6 +78,8 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
         }
         packageName = request.packageName();
         userId = request.userId();
+        globalFreezeMode = request.globalFreezeMode();
+        initialBlockAndroidFreeze = request.blockAndroidFreeze();
         section = request.section();
         initialDraft = request.draft();
         draft = request.draft();
@@ -179,6 +184,7 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
             R.id.residency_freeze_fast,
             R.id.residency_freeze_super,
             R.id.residency_freeze_preload,
+            R.id.residency_freeze_android,
             R.id.residency_freeze_core_exemption,
             R.id.residency_freeze_lcd_exemption,
             R.id.residency_wake_async,
@@ -353,8 +359,12 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
                         ResidencySectionPresets.KillPreset.values()[index]));
                 break;
             case FREEZE:
-                bindFreeze(ResidencySectionPresets.freezePolicy(
-                        ResidencySectionPresets.FreezePreset.values()[index]));
+                FreezePolicy freezePreset = ResidencySectionPresets.freezePolicy(
+                        ResidencySectionPresets.FreezePreset.values()[index]);
+                bindFreeze(freezePreset);
+                if (globalFreezeMode) {
+                    setChecked(R.id.residency_freeze_android, freezePreset.fullExemption());
+                }
                 break;
             case WAKE:
                 bindWake(ResidencySectionPresets.wakePolicy(
@@ -395,8 +405,12 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
                 case KILL:
                     return ResidencySectionPresets.matchKillPolicy(collectKill()).ordinal();
                 case FREEZE:
-                    return ResidencySectionPresets.matchFreezePolicy(
-                            collectFreezeSilently()).ordinal();
+                    FreezePolicy currentFreeze = collectFreezeSilently();
+                    if (globalFreezeMode && !currentFreeze.fullExemption()
+                            && isChecked(R.id.residency_freeze_android)) {
+                        return ResidencySectionPresets.FreezePreset.CUSTOM.ordinal();
+                    }
+                    return ResidencySectionPresets.matchFreezePolicy(currentFreeze).ordinal();
                 case WAKE:
                     return ResidencySectionPresets.matchWakePolicy(
                             collectWakeSilently()).ordinal();
@@ -437,6 +451,11 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
                     return !collectKill().equals(initialDraft.customKillPolicy());
                 case FREEZE: {
                     FreezePolicy current = collectFreezeSilently();
+                    if (globalFreezeMode) {
+                        boolean currentAndroid = current.fullExemption()
+                                || isChecked(R.id.residency_freeze_android);
+                        if (currentAndroid != initialBlockAndroidFreeze) return true;
+                    }
                     // Retired coreExemption is cleared only on explicit Done; ignore it for dirty check.
                     FreezePolicy initial = initialDraft.customFreezePolicy();
                     FreezePolicy normalizedInitial = new FreezePolicy(
@@ -512,6 +531,12 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
         setChecked(R.id.residency_freeze_fast, !policy.allowFastFreeze());
         setChecked(R.id.residency_freeze_super, !policy.allowSuperFreeze());
         setChecked(R.id.residency_freeze_preload, !policy.allowPreloadFreeze());
+        View androidRow = findViewById(R.id.residency_freeze_android);
+        if (androidRow != null) {
+            androidRow.setVisibility(globalFreezeMode ? View.VISIBLE : View.GONE);
+            setChecked(R.id.residency_freeze_android,
+                    globalFreezeMode && (policy.fullExemption() || initialBlockAndroidFreeze));
+        }
         setChecked(R.id.residency_freeze_custom_timing, policy.customTiming());
         setDelay(R.id.residency_freeze_prepare_value, policy.rToMDelayMs());
         setDelay(R.id.residency_freeze_execute_value, policy.mToFDelayMs());
@@ -597,8 +622,22 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
             if (!ResidencyPolicyFormValidator.isValid(packageName, updated)) {
                 throw new InvalidFormException();
             }
-            setResult(RESULT_OK, ResidencyPolicyEditorContract.createResult(
-                    packageName, userId, section, updated));
+            if (globalFreezeMode) {
+                boolean nextAndroidBlock = section == ResidencyPolicyEditorContract.Section.FREEZE
+                        ? (updated.customFreezePolicy().fullExemption()
+                                || isChecked(R.id.residency_freeze_android))
+                        : initialBlockAndroidFreeze;
+                GlobalFreezeConfig nextGlobalFreeze = new GlobalFreezeConfig(
+                        updated.customFreezePolicy(),
+                        updated.customWakePolicy(),
+                        updated.customRefreezePolicy(),
+                        nextAndroidBlock);
+                setResult(RESULT_OK, ResidencyPolicyEditorContract.createGlobalFreezeResult(
+                        section, nextGlobalFreeze));
+            } else {
+                setResult(RESULT_OK, ResidencyPolicyEditorContract.createResult(
+                        packageName, userId, section, updated));
+            }
             finish();
         } catch (InvalidFormException exception) {
             Snackbar.make(
@@ -739,6 +778,7 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
             R.id.residency_freeze_fast,
             R.id.residency_freeze_super,
             R.id.residency_freeze_preload,
+            R.id.residency_freeze_android,
             R.id.residency_freeze_custom_timing,
             R.id.residency_freeze_lcd_exemption
         };
@@ -828,12 +868,36 @@ public final class ResidencyPolicyDetailActivity extends AppCompatActivity {
                 hansFreezeUnavailable,
                 true);
         partial |= hansFreezeUnavailable;
+        if (globalFreezeMode) {
+            View androidSwitch = findViewById(R.id.residency_freeze_android);
+            boolean androidNotApplicable = hookStatus != null
+                    && hookStatus.isNotApplicable(HookTargetIds.ANDROID_FREEZE);
+            androidSwitch.setVisibility(androidNotApplicable ? View.GONE : View.VISIBLE);
+            if (!androidNotApplicable) {
+                partial |= setProtectionSwitchEnabled(
+                        R.id.residency_freeze_android,
+                        HookTargetIds.ANDROID_FREEZE,
+                        !exempt);
+            }
+        }
         setSwitchEnabledForAvailability(
                 R.id.residency_freeze_preload,
                 !exempt,
                 hansFreezeUnavailable,
                 true);
         partial |= hansFreezeUnavailable;
+        if (globalFreezeMode) {
+            View androidSwitch = findViewById(R.id.residency_freeze_android);
+            boolean androidNotApplicable = hookStatus != null
+                    && hookStatus.isNotApplicable(HookTargetIds.ANDROID_FREEZE);
+            androidSwitch.setVisibility(androidNotApplicable ? View.GONE : View.VISIBLE);
+            if (!androidNotApplicable) {
+                partial |= setProtectionSwitchEnabled(
+                        R.id.residency_freeze_android,
+                        HookTargetIds.ANDROID_FREEZE,
+                        !exempt);
+            }
+        }
         setSwitchEnabledForAvailability(
                 R.id.residency_freeze_full_exemption,
                 true,

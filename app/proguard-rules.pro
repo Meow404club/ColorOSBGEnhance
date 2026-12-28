@@ -12,6 +12,8 @@
 # Manifest components
 -keep class com.frostwork.bgenhance.ModuleApplication { *; }
 -keep class com.frostwork.bgenhance.ui.SettingsActivity { *; }
+-keep class com.frostwork.bgenhance.ui.GlobalKillSettingsActivity { *; }
+-keep class com.frostwork.bgenhance.ui.GlobalFreezeSettingsActivity { *; }
 -keep class com.frostwork.bgenhance.ui.FeatureSettingsActivity { *; }
 -keep class com.frostwork.bgenhance.ui.DiagnosticsActivity { *; }
 

@@ -100,45 +100,47 @@ public final class DiagnosticsBehaviorDetailCatalog {
     private static List<Entry> killEntries() {
         ArrayList<Entry> entries = new ArrayList<>();
         entries.add(feature("athena_periodic", DiagnosticsBehavior.KILL,
-                R.string.periodic_title, FeatureIds.ATHENA_PERIODIC));
+                R.string.diagnostics_detail_kill_periodic, FeatureIds.ATHENA_PERIODIC));
         entries.add(feature("athena_onekey_bg", DiagnosticsBehavior.KILL,
-                R.string.athena_onekey_bg_title, FeatureIds.ATHENA_ONEKEY_BG));
+                R.string.diagnostics_detail_kill_onekey_bg, FeatureIds.ATHENA_ONEKEY_BG));
         entries.add(feature("athena_deep_clear", DiagnosticsBehavior.KILL,
-                R.string.athena_deep_clear_title, FeatureIds.ATHENA_DEEP_CLEAR));
+                R.string.diagnostics_detail_kill_deep_clear, FeatureIds.ATHENA_DEEP_CLEAR));
         entries.add(feature("athena_ai_battery_clear", DiagnosticsBehavior.KILL,
-                R.string.athena_ai_battery_clear_title, FeatureIds.ATHENA_AI_BATTERY_CLEAR));
+                R.string.diagnostics_detail_kill_ai_battery_clear,
+                FeatureIds.ATHENA_AI_BATTERY_CLEAR));
         entries.add(feature("athena_external_clear", DiagnosticsBehavior.KILL,
-                R.string.athena_external_clear_title, FeatureIds.ATHENA_EXTERNAL_CLEAR));
+                R.string.diagnostics_detail_kill_external_clear, FeatureIds.ATHENA_EXTERNAL_CLEAR));
         entries.add(feature("oguard_kill", DiagnosticsBehavior.KILL,
-                R.string.oguard_kill_title, FeatureIds.OGUARD_KILL));
+                R.string.diagnostics_detail_kill_oguard_kill, FeatureIds.OGUARD_KILL));
         entries.add(feature("oguard_force_stop", DiagnosticsBehavior.KILL,
-                R.string.oguard_stop_title, FeatureIds.OGUARD_FORCE_STOP));
+                R.string.diagnostics_detail_kill_oguard_stop, FeatureIds.OGUARD_FORCE_STOP));
         entries.add(feature("fast_camera_start", DiagnosticsBehavior.KILL,
-                R.string.fast_camera_start_title, FeatureIds.FAST_CAMERA_START));
+                R.string.diagnostics_detail_kill_fast_camera_start, FeatureIds.FAST_CAMERA_START));
         entries.add(feature("fast_camera_operation", DiagnosticsBehavior.KILL,
-                R.string.fast_camera_operation_title, FeatureIds.FAST_CAMERA_OPERATION));
+                R.string.diagnostics_detail_kill_fast_camera_operation,
+                FeatureIds.FAST_CAMERA_OPERATION));
         entries.add(feature("fast_game_start", DiagnosticsBehavior.KILL,
-                R.string.fast_game_start_title, FeatureIds.FAST_GAME_START));
+                R.string.diagnostics_detail_kill_fast_game_start, FeatureIds.FAST_GAME_START));
         entries.add(feature("fast_ai", DiagnosticsBehavior.KILL,
-                R.string.fast_ai_title, FeatureIds.FAST_AI));
+                R.string.diagnostics_detail_kill_fast_ai, FeatureIds.FAST_AI));
         entries.add(feature("fast_other", DiagnosticsBehavior.KILL,
                 R.string.fast_other_title, FeatureIds.FAST_CLEAR_OTHER));
         entries.add(feature("tournament", DiagnosticsBehavior.KILL,
-                R.string.tournament_title, FeatureIds.TOURNAMENT));
+                R.string.diagnostics_detail_kill_tournament, FeatureIds.TOURNAMENT));
         entries.add(feature("memory_force", DiagnosticsBehavior.KILL,
-                R.string.memory_force_title, FeatureIds.MEMORY_FORCE));
+                R.string.diagnostics_detail_kill_memory_force, FeatureIds.MEMORY_FORCE));
         entries.add(feature("memory_over", DiagnosticsBehavior.KILL,
-                R.string.memory_over_title, FeatureIds.MEMORY_OVER));
+                R.string.diagnostics_detail_kill_memory_over, FeatureIds.MEMORY_OVER));
         entries.add(feature("memory_other", DiagnosticsBehavior.KILL,
                 R.string.memory_other_title, FeatureIds.MEMORY_GUARD_OTHER));
         entries.add(feature("athena_other", DiagnosticsBehavior.KILL,
                 R.string.athena_other_title, FeatureIds.ATHENA_OTHER));
         entries.add(feature("nirvana", DiagnosticsBehavior.KILL,
-                R.string.nirvana_title, FeatureIds.NIRVANA));
+                R.string.diagnostics_detail_kill_nirvana, FeatureIds.NIRVANA));
         entries.add(feature("camera_low_free", DiagnosticsBehavior.KILL,
-                R.string.camera_low_free_title, FeatureIds.CAMERA_LOW_FREE));
+                R.string.diagnostics_detail_kill_camera_low_free, FeatureIds.CAMERA_LOW_FREE));
         entries.add(feature("game_low_free", DiagnosticsBehavior.KILL,
-                R.string.game_low_free_title, FeatureIds.GAME_LOW_FREE));
+                R.string.diagnostics_detail_kill_game_low_free, FeatureIds.GAME_LOW_FREE));
         entries.add(feature("osense_process", DiagnosticsBehavior.KILL,
                 R.string.osense_per_process_title, FeatureIds.OSENSE_PER_PROCESS));
         return entries;

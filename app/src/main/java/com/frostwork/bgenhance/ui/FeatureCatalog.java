@@ -14,11 +14,15 @@ public final class FeatureCatalog {
 
     private FeatureCatalog() {}
 
+    public static final String GROUP_BASIC = "basic";
     public static final String GROUP_FAST_CLEAR = "fast_clear";
     public static final String GROUP_SYSTEM_CLEAR = "system_clear";
     public static final String GROUP_MEMORY = "memory";
     public static final String GROUP_NIRVANA = "nirvana";
     public static final String GROUP_FREEZE = "freeze";
+
+    private static final List<String> KILL_GROUPS = Collections.unmodifiableList(Arrays.asList(
+            GROUP_BASIC, GROUP_FAST_CLEAR, GROUP_SYSTEM_CLEAR, GROUP_MEMORY, GROUP_NIRVANA));
 
     public enum Risk { RECOMMENDED, MEDIUM, HIGH, VERY_HIGH }
 
@@ -47,6 +51,21 @@ public final class FeatureCatalog {
             this.diagnosticOnly = diagnosticOnly;
         }
     }
+
+    private static final List<FeatureSpec> BASIC = Arrays.asList(
+            new FeatureSpec(FeatureIds.ATHENA_PERIODIC, HookTargetIds.ATHENA_PERIODIC,
+                    ModuleSettings.KEY_PERIODIC, R.string.periodic_title,
+                    R.string.periodic_summary, R.string.periodic_detail,
+                    Risk.RECOMMENDED, false, false),
+            new FeatureSpec(FeatureIds.OGUARD_KILL, HookTargetIds.OGUARD_KILL,
+                    ModuleSettings.KEY_OGUARD_KILL, R.string.oguard_kill_title,
+                    R.string.oguard_kill_summary, R.string.oguard_kill_detail,
+                    Risk.RECOMMENDED, false, false),
+            new FeatureSpec(FeatureIds.OGUARD_FORCE_STOP, HookTargetIds.OGUARD_FORCE_STOP,
+                    ModuleSettings.KEY_OGUARD_FORCE_STOP, R.string.oguard_stop_title,
+                    R.string.oguard_stop_summary, R.string.oguard_stop_detail,
+                    Risk.RECOMMENDED, false, false)
+    );
 
     private static final List<FeatureSpec> FAST_CLEAR = Arrays.asList(
             new FeatureSpec(FeatureIds.FAST_CAMERA_START, HookTargetIds.FAST_CLEAR_DISPATCH,
@@ -122,7 +141,12 @@ public final class FeatureCatalog {
                     R.string.super_freeze_summary, R.string.super_freeze_detail, Risk.VERY_HIGH, true, false)
     );
 
+    public static List<String> killGroups() {
+        return KILL_GROUPS;
+    }
+
     public static List<FeatureSpec> forGroup(String group) {
+        if (GROUP_BASIC.equals(group)) return BASIC;
         if (GROUP_FAST_CLEAR.equals(group)) return FAST_CLEAR;
         if (GROUP_SYSTEM_CLEAR.equals(group)) return SYSTEM_CLEAR;
         if (GROUP_MEMORY.equals(group)) return MEMORY;
@@ -131,8 +155,23 @@ public final class FeatureCatalog {
         return Collections.emptyList();
     }
 
+    public static List<FeatureSpec> killSpecs() {
+        List<FeatureSpec> specs = new ArrayList<>();
+        specs.addAll(BASIC);
+        specs.addAll(FAST_CLEAR);
+        specs.addAll(SYSTEM_CLEAR);
+        specs.addAll(MEMORY);
+        specs.addAll(NIRVANA);
+        return Collections.unmodifiableList(specs);
+    }
+
+    public static List<FeatureSpec> freezeSpecs() {
+        return Collections.unmodifiableList(FREEZE);
+    }
+
     public static List<FeatureSpec> all() {
         List<FeatureSpec> specs = new ArrayList<>();
+        specs.addAll(BASIC);
         specs.addAll(FAST_CLEAR);
         specs.addAll(SYSTEM_CLEAR);
         specs.addAll(MEMORY);
@@ -152,6 +191,7 @@ public final class FeatureCatalog {
     }
 
     public static int titleForGroup(String group) {
+        if (GROUP_BASIC.equals(group)) return R.string.basic_page_title;
         if (GROUP_FAST_CLEAR.equals(group)) return R.string.fast_clear_page_title;
         if (GROUP_SYSTEM_CLEAR.equals(group)) return R.string.system_clear_page_title;
         if (GROUP_MEMORY.equals(group)) return R.string.memory_page_title;
@@ -161,6 +201,7 @@ public final class FeatureCatalog {
     }
 
     public static int subtitleForGroup(String group) {
+        if (GROUP_BASIC.equals(group)) return R.string.basic_page_subtitle;
         if (GROUP_FAST_CLEAR.equals(group)) return R.string.fast_clear_page_subtitle;
         if (GROUP_SYSTEM_CLEAR.equals(group)) return R.string.system_clear_page_subtitle;
         if (GROUP_MEMORY.equals(group)) return R.string.memory_page_subtitle;
@@ -171,7 +212,8 @@ public final class FeatureCatalog {
 
     public static String groupForPrefKey(String key) {
         for (String group : Arrays.asList(
-                GROUP_FAST_CLEAR, GROUP_SYSTEM_CLEAR, GROUP_MEMORY, GROUP_NIRVANA, GROUP_FREEZE)) {
+                GROUP_BASIC, GROUP_FAST_CLEAR, GROUP_SYSTEM_CLEAR,
+                GROUP_MEMORY, GROUP_NIRVANA, GROUP_FREEZE)) {
             for (FeatureSpec spec : forGroup(group)) if (spec.prefKey.equals(key)) return group;
         }
         return "";
