@@ -1,31 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="residency_mode_filters">
-        <item>全部模式</item>
-        <item>系统管理</item>
-        <item>均衡</item>
-        <item>低功耗</item>
-        <item>活跃</item>
-        <item>自定义</item>
+    <string-array name="residency_kill_filter_options">
+        <item>@string/residency_filter_any</item>
+        <item>@string/residency_filter_follow_global</item>
+        <item>@string/kill_level_none</item>
+        <item>@string/kill_level_standard</item>
+        <item>@string/kill_level_strong</item>
+        <item>@string/kill_level_all</item>
+        <item>@string/kill_level_custom</item>
     </string-array>
-    <string-array name="residency_policy_modes">
-        <item>系统管理</item>
-        <item>均衡</item>
-        <item>低功耗</item>
-        <item>活跃</item>
-        <item>自定义</item>
+    <string-array name="residency_freeze_filter_options">
+        <item>@string/residency_filter_any</item>
+        <item>@string/residency_filter_follow_global</item>
+        <item>@string/freeze_level_power_saving</item>
+        <item>@string/freeze_level_fast</item>
+        <item>@string/freeze_level_system</item>
+        <item>@string/freeze_level_screen_on</item>
+        <item>@string/freeze_level_never</item>
+        <item>@string/freeze_level_custom</item>
+    </string-array>
+    <string-array name="residency_status_filter_options">
+        <item>@string/residency_filter_any</item>
+        <item>@string/residency_filter_status_enabled</item>
+        <item>@string/residency_filter_status_disabled</item>
     </string-array>
     <string-array name="residency_kill_section_presets">
-        <item>@string/residency_preset_follow_system</item>
-        <item>@string/residency_preset_full_protection</item>
-        <item>@string/residency_preset_custom</item>
+        <item>@string/kill_level_none</item>
+        <item>@string/kill_level_standard</item>
+        <item>@string/kill_level_strong</item>
+        <item>@string/kill_level_all</item>
+        <item>@string/kill_level_custom</item>
     </string-array>
     <string-array name="residency_freeze_section_presets">
-        <item>@string/residency_preset_follow_system</item>
-        <item>@string/residency_preset_power_saving_freeze</item>
-        <item>@string/residency_preset_screen_on</item>
-        <item>@string/residency_preset_never_freeze</item>
-        <item>@string/residency_preset_custom</item>
+        <item>@string/freeze_level_system</item>
+        <item>@string/freeze_level_fast</item>
+        <item>@string/freeze_level_screen_on</item>
+        <item>@string/freeze_level_never</item>
+        <item>@string/freeze_level_custom</item>
     </string-array>
     <string-array name="residency_wake_section_presets">
         <item>@string/residency_preset_normal_wake</item>
@@ -45,11 +56,6 @@
         <item>@string/residency_preset_after_wake</item>
         <item>@string/residency_preset_refreeze_disabled</item>
         <item>@string/residency_preset_custom</item>
-    </string-array>
-    <string-array name="residency_status_filters">
-        <item>全部状态</item>
-        <item>已启用</item>
-        <item>已停用</item>
     </string-array>
     <string-array name="residency_wake_channel_modes">
         <item>@string/residency_wake_allow</item>

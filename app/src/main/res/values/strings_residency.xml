@@ -1,24 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="residency_home_title">应用驻留</string>
-    <string name="residency_home_summary">为不同应用选择保留、冻结和唤醒方式</string>
-    <string name="residency_home_empty">尚未添加</string>
-    <string name="residency_home_count">已管理 %1$d 个</string>
+    <string name="residency_home_title">应用策略</string>
+    <string name="residency_home_summary">优先级高于全局配置；列表为空时全部按全局生效</string>
+    <string name="residency_home_empty">全部按全局</string>
+    <string name="residency_home_count">已自定义 %1$d 个</string>
     <string name="residency_home_unavailable">暂时不可用</string>
-    <string name="residency_apps_title">应用驻留</string>
-    <string name="residency_apps_subtitle">按应用设置后台保留与省电方式</string>
+    <string name="residency_apps_title">应用策略</string>
+    <string name="residency_apps_subtitle">自定义策略优先级高于全局配置；列表为空时全部按全局生效</string>
     <string name="residency_picker_title">添加应用</string>
-    <string name="residency_picker_subtitle">选择要单独管理的应用</string>
-    <string name="residency_policy_title">驻留策略</string>
+    <string name="residency_picker_subtitle">选择要单独覆盖防杀或冻结策略的应用</string>
+    <string name="residency_policy_title">应用策略</string>
     <string name="residency_search_hint">搜索应用名称或包名</string>
-    <string name="residency_filter_mode_hint">模式</string>
-    <string name="residency_filter_status_hint">状态</string>
+
+    <!-- Lightweight FilterChip labels (first menu item is always 不限) -->
+    <string name="residency_filter_any">不限</string>
+    <string name="residency_filter_follow_global">跟随全局</string>
+    <string name="residency_filter_chip_kill_default">防杀 ▾</string>
+    <string name="residency_filter_chip_kill_active">防杀：%1$s ▾</string>
+    <string name="residency_filter_chip_freeze_default">冻结 ▾</string>
+    <string name="residency_filter_chip_freeze_active">冻结：%1$s ▾</string>
+    <string name="residency_filter_chip_status_default">状态 ▾</string>
+    <string name="residency_filter_chip_status_active">状态：%1$s ▾</string>
+    <string name="residency_filter_chip_reset">重置</string>
+    <string name="residency_filter_status_enabled">已启用</string>
+    <string name="residency_filter_status_disabled">已停用</string>
+
+    <!-- Per-app axis summary tokens -->
+    <string name="residency_summary_all_follow_global">全部跟随全局</string>
+    <string name="residency_summary_kill_follow_global">防杀跟随全局</string>
+    <string name="residency_summary_kill_standard">标准防杀</string>
+    <string name="residency_summary_kill_strong">强力防杀</string>
+    <string name="residency_summary_kill_custom_count">自定义防杀(%1$d/%2$d)</string>
+    <string name="residency_summary_freeze_follow_global">冻结跟随全局</string>
+    <string name="residency_summary_freeze_system">跟随系统冻结</string>
+
+    <!-- Per-app override card copy -->
+    <string name="residency_kill_card_title">后台防杀</string>
+    <string name="residency_kill_override_label">单独覆盖防杀</string>
+    <string name="residency_kill_override_accessibility">单独覆盖此应用的后台防杀策略</string>
+    <string name="residency_kill_follow_global_summary">当前跟随全局防杀（%1$s）；开启开关可单独指定挡位（含降级为不防杀）</string>
+    <string name="residency_kill_level_summary_none">不阻止任何系统清理或强停，覆盖全局防杀使其对该应用失效</string>
+    <string name="residency_kill_level_summary_standard">阻止功耗管理、强制停止与定期清理（3/8），兼顾后台留存与内存</string>
+    <string name="residency_kill_level_summary_strong">在标准防杀外，额外阻止相机/游戏场景、赛事模式与低内存清理（6/8）</string>
+    <string name="residency_kill_level_summary_all">阻止全部 8 类后台清理与强停路径，最大程度保持进程存活</string>
+    <string name="residency_kill_level_summary_custom">当前已自定义选择 %1$d/8 项防杀路径；拖动滑块可快速切回固定挡位</string>
+
+    <string name="residency_freeze_card_title">后台冻结</string>
+    <string name="residency_freeze_override_label">单独覆盖冻结</string>
+    <string name="residency_freeze_override_accessibility">单独覆盖此应用的后台冻结与唤醒策略</string>
+    <string name="residency_freeze_follow_global_summary">当前跟随全局冻结（%1$s）；开启开关可单独调节双向冻结积极性</string>
+
     <string name="residency_show_system_apps">显示系统应用</string>
     <string name="residency_show_system_apps_summary">系统应用中包含重要组件，不能更改的项目会明确标出</string>
     <string name="residency_show_system_apps_accessibility">显示系统应用，系统应用中包含重要组件，不能更改的项目会明确标出</string>
-    <string name="residency_hide_managed_apps">隐藏已管理应用</string>
-    <string name="residency_hide_managed_apps_accessibility">隐藏已管理应用，仅显示尚未配置驻留规则的应用</string>
-    <string name="residency_global_banner_master_off">全局后台保护已关闭，以下规则暂不生效</string>
+    <string name="residency_hide_managed_apps">隐藏已自定义应用</string>
+    <string name="residency_hide_managed_apps_accessibility">隐藏已自定义应用，仅显示尚未单独配置策略的应用</string>
+    <string name="residency_global_banner_master_off">后台增强已关闭，以下应用策略暂不生效</string>
     <string name="residency_global_banner_dry_run">当前处于观察模式，仅记录命中而不实际拦截</string>
     <string name="residency_quick_enable">启用策略</string>
     <string name="residency_quick_disable">停用策略</string>
@@ -33,10 +70,10 @@
     <string name="residency_loading">正在读取应用…</string>
     <string name="residency_load_error_title">暂时无法读取应用</string>
     <string name="residency_load_error_summary">请稍后重试。已有设置不会受到影响。</string>
-    <string name="residency_empty_title">还没有受管理的应用</string>
-    <string name="residency_empty_summary">添加应用后，可以分别选择后台保留和省电方式。</string>
+    <string name="residency_empty_title">当前全部按全局配置生效</string>
+    <string name="residency_empty_summary">需要为个别应用单独增强防杀、降级为不防杀，或覆盖冻结与唤醒策略时，点击下方按钮添加。</string>
     <string name="residency_filter_empty_title">没有符合条件的应用</string>
-    <string name="residency_filter_empty_summary">可以更改搜索内容或清除筛选。</string>
+    <string name="residency_filter_empty_summary">可以更改搜索内容或重置筛选条件。</string>
     <string name="residency_picker_empty_title">没有找到可显示的应用</string>
     <string name="residency_picker_empty_summary">可以更改搜索内容，或选择显示系统应用。</string>
     <string name="residency_count">共 %1$d 个应用</string>
@@ -46,9 +83,9 @@
     <string name="residency_import_subtitle">保存前可逐项检查变化</string>
     <string name="residency_import_initial_summary">选择旧版冻结策略导出的 JSON 文件。读取文件不会更改当前设置。</string>
     <string name="residency_import_choose">选择文件</string>
-    <string name="residency_import_kill_title">同时开启后台保护</string>
-    <string name="residency_import_kill_summary">旧文件只包含冻结相关设置。开启后，也会为选中的应用减少系统后台关闭。</string>
-    <string name="residency_import_kill_accessibility">同时开启后台保护，旧文件只包含冻结相关设置。开启后，也会为选中的应用减少系统后台关闭。</string>
+    <string name="residency_import_kill_title">同时开启全部防杀覆盖</string>
+    <string name="residency_import_kill_summary">旧文件只包含冻结相关设置。开启后，也会为选中的应用单独开启全部后台防杀；关闭则继续跟随全局防杀。</string>
+    <string name="residency_import_kill_accessibility">同时开启全部防杀覆盖，旧文件只包含冻结相关设置。开启后，也会为选中的应用单独开启全部后台防杀；关闭则继续跟随全局防杀。</string>
     <string name="residency_import_select_all">全选</string>
     <string name="residency_import_clear_all">取消全选</string>
     <string name="residency_import_apply">导入所选设置</string>
@@ -56,8 +93,8 @@
     <string name="residency_import_reading">正在读取文件…</string>
     <string name="residency_import_saving">正在保存设置…</string>
     <string name="residency_import_summary">新增 %1$d · 更新 %2$d · 不变 %3$d · 跳过 %4$d</string>
-    <string name="residency_import_details">当前总开关、默认模式和未选中的规则不会被修改</string>
-    <string name="residency_import_details_update_no_kill">当前总开关、默认模式和未选中的规则不会被修改；未开启“同时开启后台保护”时，更新已有规则会移除其后台保护配置</string>
+    <string name="residency_import_details">当前总开关、全局配置和未选中的规则不会被修改</string>
+    <string name="residency_import_details_update_no_kill">当前总开关、全局配置和未选中的规则不会被修改；未开启“同时开启全部防杀覆盖”时，更新已有规则会恢复为跟随全局防杀</string>
     <string name="residency_import_selection_count">已选择 %1$d / %2$d</string>
     <string name="residency_import_status_new">新增</string>
     <string name="residency_import_status_update">更新</string>
@@ -69,8 +106,8 @@
     <string name="residency_import_changes_unchanged">与当前设置相同</string>
     <string name="residency_import_changes_skipped">应用未安装或不能单独配置</string>
     <string name="residency_import_change_enabled">启用状态</string>
-    <string name="residency_import_change_mode">驻留模式</string>
-    <string name="residency_import_change_kill">后台保护</string>
+    <string name="residency_import_change_mode">策略组合</string>
+    <string name="residency_import_change_kill">后台防杀</string>
     <string name="residency_import_change_freeze">冻结方式</string>
     <string name="residency_import_change_wake">唤醒方式</string>
     <string name="residency_import_change_resource">后台资源</string>
@@ -84,46 +121,36 @@
     <string name="residency_import_success">已导入 %1$d 个应用的设置</string>
     <string name="residency_import_no_changes">当前设置无需更新</string>
 
-    <string name="residency_mode_system">系统管理</string>
-    <string name="residency_mode_system_summary">不增加单独保护，仍遵循主页的全局保护模式</string>
-    <string name="residency_mode_balanced">均衡</string>
-    <string name="residency_mode_balanced_summary">尽量保留应用进程，冻结和唤醒方式跟随系统</string>
-    <string name="residency_mode_low_power">低功耗</string>
-    <string name="residency_mode_low_power_summary">尽量保留应用进程，并更积极地冻结和限制频繁唤醒</string>
-    <string name="residency_mode_active">活跃</string>
-    <string name="residency_mode_active_summary">尽量避免冻结，适合需要持续工作的应用；耗电可能增加</string>
+    <string name="residency_mode_system">跟随全局</string>
+    <string name="residency_mode_balanced">全部防杀 · 冻结跟随全局</string>
+    <string name="residency_mode_low_power">全部防杀 · 强力省电</string>
+    <string name="residency_mode_active">全部防杀 · 完全不冻</string>
     <string name="residency_mode_custom">自定义</string>
-    <string name="residency_mode_custom_summary">分别设置后台保护、冻结、唤醒和资源行为</string>
-    <string name="residency_status_disabled">已停用</string>
-    <string name="residency_status_unmanaged">未管理</string>
+    <string name="residency_status_disabled">已停用（按全局）</string>
+    <string name="residency_status_unmanaged">跟随全局</string>
     <string name="residency_status_restricted">不可配置</string>
 
     <string name="residency_restricted_not_installed">此应用当前未安装，不能保存新设置</string>
-    <string name="residency_restricted_module">不能更改本应用自身的驻留策略</string>
-    <string name="residency_restricted_core">这是系统核心组件，不能更改驻留策略</string>
-    <string name="residency_restricted_persistent">这是持续运行的系统组件，不能更改驻留策略</string>
-    <string name="residency_restricted_critical">这是重要系统组件，不能更改驻留策略</string>
+    <string name="residency_restricted_module">不能更改本应用自身的策略</string>
+    <string name="residency_restricted_core">这是系统核心组件，不能更改应用策略</string>
+    <string name="residency_restricted_persistent">这是持续运行的系统组件，不能更改应用策略</string>
+    <string name="residency_restricted_critical">这是重要系统组件，不能更改应用策略</string>
     <string name="residency_restricted_shared_uid">此应用与其他组件共用系统身份，不能单独更改设置</string>
     <string name="residency_restricted_identity">暂时无法确认此应用的系统身份，请稍后重试</string>
-    <string name="residency_restricted_generic">此应用不能更改驻留策略</string>
+    <string name="residency_restricted_generic">此应用不能更改应用策略</string>
 
-    <string name="residency_policy_enabled">启用此应用的策略</string>
-    <string name="residency_policy_enabled_summary">关闭后暂时停用设置，规则仍会保留</string>
-    <string name="residency_policy_enabled_accessibility">启用此应用的策略。关闭后暂时停用设置，规则仍会保留</string>
-    <string name="residency_mode_title">驻留模式</string>
-    <string name="residency_mode_section_summary">选择预设模式，或使用自定义进行详细设置</string>
-    <string name="residency_custom_title">自定义策略</string>
-    <string name="residency_custom_summary">以下设置只在选择“自定义”时使用</string>
-    <string name="residency_section_preset_value">预设：%1$s</string>
-    <string name="residency_section_row_accessibility">%1$s。%2$s。当前预设：%3$s。点击编辑。</string>
+    <string name="residency_policy_enabled">启用此应用的自定义策略</string>
+    <string name="residency_policy_enabled_summary">关闭后将暂时按全局配置生效，已设参数会保留</string>
+    <string name="residency_policy_enabled_accessibility">启用此应用的自定义策略。关闭后将暂时按全局配置生效，已设参数会保留</string>
+    <string name="residency_section_row_accessibility">%1$s。%2$s。当前设置：%3$s。点击编辑。</string>
     <string name="residency_detail_done">完成</string>
     <string name="residency_detail_presets_title">快捷预设</string>
     <string name="residency_section_partial_support">部分设置在当前系统上不可用。已开启的设置仍可关闭，关闭后无法再次开启；可在“运行诊断”的“功能状态”中查看详情。</string>
     <string name="residency_preset_follow_system">跟随系统</string>
-    <string name="residency_preset_full_protection">全面保护</string>
-    <string name="residency_preset_power_saving_freeze">省电冻结</string>
-    <string name="residency_preset_screen_on">亮屏保持</string>
-    <string name="residency_preset_never_freeze">完全不冻结</string>
+    <string name="residency_preset_full_protection">全部防杀</string>
+    <string name="residency_preset_power_saving_freeze">积极冻结</string>
+    <string name="residency_preset_screen_on">亮屏不冻</string>
+    <string name="residency_preset_never_freeze">完全不冻</string>
     <string name="residency_preset_normal_wake">正常唤醒</string>
     <string name="residency_preset_reduced_wake">降低频率</string>
     <string name="residency_preset_strict_power_saving">严格省电</string>
@@ -134,22 +161,22 @@
     <string name="residency_preset_refreeze_disabled">暂不再次冻结</string>
     <string name="residency_preset_custom">自定义</string>
     <string name="residency_apply_without_restart">保存后会自动应用，无需重启</string>
-    <string name="residency_apply_master_disabled">后台保护当前已关闭；设置会保留，重新开启后生效</string>
-    <string name="residency_apply_disabled">驻留策略当前已关闭；设置会保留，重新开启后生效</string>
-    <string name="residency_apply_after_restart">保存后请重启手机，使全部驻留策略生效</string>
+    <string name="residency_apply_master_disabled">后台增强当前已关闭；设置会保留，重新开启后生效</string>
+    <string name="residency_apply_disabled">应用策略当前已关闭；设置会保留，重新开启后生效</string>
+    <string name="residency_apply_after_restart">保存后请重启手机，使全部应用策略生效</string>
     <string name="residency_apply_after_activation">设置会保留；请先在 LSPosed 启用模块、确认作用域并重启手机</string>
     <string name="residency_apply_sync_unavailable">设置会保存在本机；暂时无法提供给系统，请稍候或重启后再检查</string>
     <string name="residency_apply_sync_pending">设置会保存；系统正在读取最新设置，请稍候</string>
     <string name="residency_apply_config_error">设置会保存；模块未能读取当前设置，请在运行诊断中查看详情</string>
-    <string name="residency_apply_identity_error">设置会保存；模块暂时无法识别驻留应用，相关操作已自动放行，请在运行诊断中查看详情</string>
-    <string name="residency_apply_identity_pending">设置会保存；模块正在更新驻留应用的识别信息，请稍候</string>
-    <string name="residency_apply_partial">设置会保存；部分驻留功能当前不可用，可在运行诊断中查看</string>
+    <string name="residency_apply_identity_error">设置会保存；模块暂时无法识别自定义应用，相关操作已自动放行，请在运行诊断中查看详情</string>
+    <string name="residency_apply_identity_pending">设置会保存；模块正在更新应用识别信息，请稍候</string>
+    <string name="residency_apply_partial">设置会保存；部分所需功能当前不可用，可在运行诊断中查看</string>
     <string name="residency_save">保存</string>
     <string name="residency_delete">删除规则</string>
     <string name="residency_delete_title">删除“%1$s”的规则？</string>
-    <string name="residency_delete_message">删除后将移除该应用的单独设置，应用仍会遵循主页的全局保护模式。</string>
+    <string name="residency_delete_message">删除后将移除该应用的单独覆盖，改为遵循全局防杀与全局冻结配置。</string>
     <string name="residency_unsaved_title">尚未保存修改</string>
-    <string name="residency_unsaved_message">是否保存当前对驻留策略的更改？</string>
+    <string name="residency_unsaved_message">是否保存当前对该应用策略的更改？</string>
     <string name="residency_detail_unsaved_title">尚未应用修改</string>
     <string name="residency_detail_unsaved_message">返回将放弃本页更改，是否先应用这些设置？</string>
     <string name="residency_discard">放弃修改</string>
@@ -158,7 +185,7 @@
     <string name="residency_deleted">规则已删除</string>
     <string name="residency_seconds_suffix">秒</string>
     <string name="residency_seconds_helper">范围 1–86400 秒</string>
-    <string name="residency_section_summary_kill_count">已保护 %1$d/%2$d 项</string>
+    <string name="residency_section_summary_kill_count">已选 %1$d/%2$d 项</string>
     <string name="residency_section_summary_freeze_blocked">已阻止 %1$d 项冻结</string>
     <string name="residency_section_summary_freeze_timing">自定义等待 %1$s/%2$s 秒</string>
     <string name="residency_section_summary_wake_blocked">阻止 %1$d 类唤醒</string>
@@ -167,24 +194,24 @@
     <string name="residency_section_summary_refreeze_delay">唤醒后 %1$s 秒再次冻结</string>
 
     <string name="residency_risk_high">高风险</string>
-    <string name="residency_risk_high_summary">“完全不冻结”“阻止唤醒”和保留后台资源可能增加耗电，或使消息不能及时到达。</string>
-    <string name="residency_risk_active_summary">活跃模式会尽量减少冻结，后台耗电和内存占用可能明显增加。</string>
+    <string name="residency_risk_high_summary">“完全不冻”“阻止唤醒”和保留后台资源可能增加耗电，或使非推送消息延迟。</string>
+    <string name="residency_risk_active_summary">完全不冻会尽量避免冻结该应用，后台耗电与内存占用可能明显增加。</string>
     <string name="residency_risk_experimental">实验性</string>
-    <string name="residency_risk_experimental_summary">快速冻结、自定义等待时间和亮屏时保持活动在部分系统版本上可能不可用。</string>
+    <string name="residency_risk_experimental_summary">快速冻结、自定义等待时间和亮屏不冻在部分系统版本上可能不可用。</string>
 
-    <string name="residency_kill_title">后台保护</string>
-    <string name="residency_kill_summary">选择需要减少的系统后台关闭行为</string>
-    <string name="residency_kill_power">减少功耗管理关闭</string>
-    <string name="residency_kill_force_stop">减少后台强制停止</string>
-    <string name="residency_kill_periodic">减少定期及系统后台清理</string>
-    <string name="residency_kill_fast_clear">减少相机、游戏等场景清理</string>
-    <string name="residency_kill_tournament">减少游戏模式集中清理</string>
-    <string name="residency_kill_memory">减少低内存集中清理</string>
-    <string name="residency_kill_grouped">减少应用分组清理</string>
-    <string name="residency_kill_process">减少其他后台进程清理</string>
+    <string name="residency_kill_title">防杀细项</string>
+    <string name="residency_kill_summary">按 8 类清理与强停路径逐项微调</string>
+    <string name="residency_kill_power">阻止功耗管理清理</string>
+    <string name="residency_kill_force_stop">阻止后台强制停止</string>
+    <string name="residency_kill_periodic">阻止定期及系统后台清理</string>
+    <string name="residency_kill_fast_clear">阻止相机、游戏等场景清理</string>
+    <string name="residency_kill_tournament">阻止游戏赛事模式清理</string>
+    <string name="residency_kill_memory">阻止低内存集中清理</string>
+    <string name="residency_kill_grouped">阻止应用分组清理</string>
+    <string name="residency_kill_process">阻止其他后台进程清理</string>
 
     <string name="residency_freeze_title">冻结方式</string>
-    <string name="residency_freeze_card_summary">控制应用的冻结范围、等待时间与亮屏豁免</string>
+    <string name="residency_freeze_card_summary">控制冻结范围、等待时间与亮屏豁免</string>
     <string name="residency_freeze_summary">开启下方选项可阻止对应冻结行为（含系统与原生冻结）；允许系统冻结通常更省电</string>
     <string name="residency_freeze_normal">阻止常规冻结</string>
     <string name="residency_freeze_fast">阻止快速冻结</string>
@@ -193,9 +220,9 @@
     <string name="residency_freeze_custom_timing">自定义冻结等待时间</string>
     <string name="residency_freeze_prepare_delay">进入冻结准备前等待</string>
     <string name="residency_freeze_execute_delay">从准备到冻结等待</string>
-    <string name="residency_freeze_full_exemption">完全不冻结</string>
+    <string name="residency_freeze_full_exemption">完全不冻</string>
     <string name="residency_freeze_core_exemption">额外保持活动</string>
-    <string name="residency_freeze_lcd_exemption">亮屏时不冻结</string>
+    <string name="residency_freeze_lcd_exemption">亮屏不冻</string>
 
     <string name="residency_wake_title">唤醒方式</string>
     <string name="residency_wake_summary">控制已冻结应用因消息或后台任务被唤醒的频率</string>
@@ -255,7 +282,4 @@
     <string name="residency_error_verify">设置已写入但未能确认，请重新打开此页面检查</string>
 
     <string name="residency_app_content_description">%1$s，%2$s，%3$s</string>
-    <string name="residency_mode_accessibility">%1$s。%2$s。%3$s</string>
-    <string name="residency_mode_selected">已选择</string>
-    <string name="residency_mode_not_selected">未选择</string>
 </resources>

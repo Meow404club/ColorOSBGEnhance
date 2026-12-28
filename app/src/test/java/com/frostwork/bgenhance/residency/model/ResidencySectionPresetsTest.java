@@ -18,11 +18,21 @@ public final class ResidencySectionPresetsTest {
     public void killPresetsUseExactAuthoritativeValuesAndRoundTrip() {
         assertEquals(KillPolicy.none(),
                 ResidencySectionPresets.killPolicy(KillPreset.FOLLOW_SYSTEM));
+        assertEquals(new KillPolicy(true, true, true, false, false, false, false, false),
+                ResidencySectionPresets.killPolicy(KillPreset.STANDARD));
+        assertEquals(new KillPolicy(true, true, true, true, true, true, false, false),
+                ResidencySectionPresets.killPolicy(KillPreset.STRONG));
         assertEquals(KillPolicy.all(),
                 ResidencySectionPresets.killPolicy(KillPreset.FULL_PROTECTION));
 
         assertEquals(KillPreset.FOLLOW_SYSTEM,
                 ResidencySectionPresets.matchKillPolicy(KillPolicy.none()));
+        assertEquals(KillPreset.STANDARD,
+                ResidencySectionPresets.matchKillPolicy(
+                        ResidencySectionPresets.killPolicy(KillPreset.STANDARD)));
+        assertEquals(KillPreset.STRONG,
+                ResidencySectionPresets.matchKillPolicy(
+                        ResidencySectionPresets.killPolicy(KillPreset.STRONG)));
         assertEquals(KillPreset.FULL_PROTECTION,
                 ResidencySectionPresets.matchKillPolicy(KillPolicy.all()));
         assertEquals(KillPreset.CUSTOM, ResidencySectionPresets.matchKillPolicy(

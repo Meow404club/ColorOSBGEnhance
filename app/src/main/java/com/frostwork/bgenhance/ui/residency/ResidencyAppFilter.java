@@ -1,7 +1,6 @@
 package com.frostwork.bgenhance.ui.residency;
 
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
-import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -12,18 +11,36 @@ import java.util.Objects;
 public final class ResidencyAppFilter {
     private ResidencyAppFilter() {}
 
-    public enum ModeFilter {
-        ALL(null),
-        SYSTEM(ResidencyMode.SYSTEM),
-        BALANCED(ResidencyMode.BALANCED),
-        LOW_POWER(ResidencyMode.LOW_POWER),
-        ACTIVE(ResidencyMode.ACTIVE),
-        CUSTOM(ResidencyMode.CUSTOM);
+    public enum KillFilter {
+        ANY(null),
+        FOLLOW_GLOBAL(ResidencyAxisMapper.KillAxis.FOLLOW_GLOBAL),
+        NONE(ResidencyAxisMapper.KillAxis.NONE),
+        STANDARD(ResidencyAxisMapper.KillAxis.STANDARD),
+        STRONG(ResidencyAxisMapper.KillAxis.STRONG),
+        ALL(ResidencyAxisMapper.KillAxis.ALL),
+        CUSTOM(ResidencyAxisMapper.KillAxis.CUSTOM);
 
-        private final ResidencyMode mode;
+        private final ResidencyAxisMapper.KillAxis axis;
 
-        ModeFilter(ResidencyMode mode) {
-            this.mode = mode;
+        KillFilter(ResidencyAxisMapper.KillAxis axis) {
+            this.axis = axis;
+        }
+    }
+
+    public enum FreezeFilter {
+        ANY(null),
+        FOLLOW_GLOBAL(ResidencyAxisMapper.FreezeAxis.FOLLOW_GLOBAL),
+        POWER_SAVING(ResidencyAxisMapper.FreezeAxis.POWER_SAVING),
+        FAST_FREEZE(ResidencyAxisMapper.FreezeAxis.FAST_FREEZE),
+        SYSTEM_DEFAULT(ResidencyAxisMapper.FreezeAxis.SYSTEM_DEFAULT),
+        SCREEN_ON(ResidencyAxisMapper.FreezeAxis.SCREEN_ON),
+        NEVER_FREEZE(ResidencyAxisMapper.FreezeAxis.NEVER_FREEZE),
+        CUSTOM(ResidencyAxisMapper.FreezeAxis.CUSTOM);
+
+        private final ResidencyAxisMapper.FreezeAxis axis;
+
+        FreezeFilter(ResidencyAxisMapper.FreezeAxis axis) {
+            this.axis = axis;
         }
     }
 
@@ -38,12 +55,14 @@ public final class ResidencyAppFilter {
             List<ResidencyAppItem> source,
             ResidencyAppCatalog.Source catalogSource,
             String query,
-            ModeFilter modeFilter,
+            KillFilter killFilter,
+            FreezeFilter freezeFilter,
             StatusFilter statusFilter,
             boolean showSystemApps) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(catalogSource, "catalogSource");
-        Objects.requireNonNull(modeFilter, "modeFilter");
+        Objects.requireNonNull(killFilter, "killFilter");
+        Objects.requireNonNull(freezeFilter, "freezeFilter");
         Objects.requireNonNull(statusFilter, "statusFilter");
         String normalizedQuery = query == null
                 ? "" : query.trim().toLowerCase(Locale.ROOT);
@@ -51,7 +70,8 @@ public final class ResidencyAppFilter {
         for (ResidencyAppItem item : source) {
             if (!matchesScope(item, catalogSource, showSystemApps)
                     || !matchesQuery(item, normalizedQuery)
-                    || !matchesMode(item.policy(), modeFilter)
+                    || !matchesKill(item.policy(), killFilter)
+                    || !matchesFreeze(item.policy(), freezeFilter)
                     || !matchesStatus(item, statusFilter)) {
                 continue;
             }
@@ -78,8 +98,14 @@ public final class ResidencyAppFilter {
         return item.userId() > 0 && String.valueOf(item.userId()).equals(query);
     }
 
-    private static boolean matchesMode(AppResidencyPolicy policy, ModeFilter filter) {
-        return filter.mode == null || (policy != null && policy.mode() == filter.mode);
+    private static boolean matchesKill(AppResidencyPolicy policy, KillFilter filter) {
+        if (filter.axis == null) return true;
+        return policy != null && ResidencyAxisMapper.deriveKillAxis(policy) == filter.axis;
+    }
+
+    private static boolean matchesFreeze(AppResidencyPolicy policy, FreezeFilter filter) {
+        if (filter.axis == null) return true;
+        return policy != null && ResidencyAxisMapper.deriveFreezeAxis(policy) == filter.axis;
     }
 
     private static boolean matchesStatus(ResidencyAppItem item, StatusFilter filter) {

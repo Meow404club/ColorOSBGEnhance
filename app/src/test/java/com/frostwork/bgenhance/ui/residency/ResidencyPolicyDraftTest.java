@@ -88,6 +88,32 @@ public final class ResidencyPolicyDraftTest {
     }
 
     @Test
+    public void explicitDowngradeOverridesSurviveNormalizationAndPolicyRoundTrip() {
+        ResidencyPolicyDraft downgradeKill = ResidencyPolicyDraft.from(
+                ResidencyPresets.create(PACKAGE_NAME, ResidencyMode.SYSTEM))
+                .withKillOverride(true)
+                .withKillPolicy(KillPolicy.none())
+                .normalized();
+
+        assertEquals(ResidencyMode.CUSTOM, downgradeKill.mode());
+        AppResidencyPolicy killPolicy = downgradeKill.toPolicy(PACKAGE_NAME);
+        assertEquals(true, killPolicy.killOverride());
+        assertEquals(KillPolicy.none(), killPolicy.killPolicy());
+        assertEquals(false, killPolicy.freezeOverride());
+        assertEquals(killPolicy, ResidencyPolicyDraft.from(killPolicy).toPolicy(PACKAGE_NAME));
+
+        ResidencyPolicyDraft overrideFreezeSystem = ResidencyPolicyDraft.from(
+                ResidencyPresets.create(PACKAGE_NAME, ResidencyMode.SYSTEM))
+                .withFreezeOverride(true)
+                .normalized();
+        assertEquals(ResidencyMode.CUSTOM, overrideFreezeSystem.mode());
+        AppResidencyPolicy freezePolicy = overrideFreezeSystem.toPolicy(PACKAGE_NAME);
+        assertEquals(false, freezePolicy.killOverride());
+        assertEquals(true, freezePolicy.freezeOverride());
+        assertEquals(FreezePolicy.followSystem(), freezePolicy.freezePolicy());
+    }
+
+    @Test
     public void withKillPolicyOnlyReplacesKillPolicy() {
         ResidencyPolicyDraft original = customDraft();
         KillPolicy replacement = KillPolicy.none();

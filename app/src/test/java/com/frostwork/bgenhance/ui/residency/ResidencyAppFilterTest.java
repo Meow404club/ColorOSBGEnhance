@@ -3,8 +3,13 @@ package com.frostwork.bgenhance.ui.residency;
 import static org.junit.Assert.assertEquals;
 
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
+import com.frostwork.bgenhance.residency.model.FreezePolicy;
+import com.frostwork.bgenhance.residency.model.KillPolicy;
+import com.frostwork.bgenhance.residency.model.RefreezePolicy;
 import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import com.frostwork.bgenhance.residency.model.ResidencyPresets;
+import com.frostwork.bgenhance.residency.model.ResourcePolicy;
+import com.frostwork.bgenhance.residency.model.WakePolicy;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -21,32 +26,52 @@ public final class ResidencyAppFilterTest {
     }
 
     @Test
-    public void managedListFiltersByExpandedModeAndEnabledState() {
+    public void managedListFiltersByKillAxisFreezeAxisAndEnabledState() {
         AppResidencyPolicy balanced = ResidencyPresets.create(
                 "com.example.balanced", ResidencyMode.BALANCED);
         AppResidencyPolicy disabledActive = withEnabled(
                 ResidencyPresets.create("com.example.active", ResidencyMode.ACTIVE), false);
+        AppResidencyPolicy killDowngrade = new AppResidencyPolicy(
+                "com.example.downgrade", 0, true, ResidencyMode.CUSTOM,
+                true, false,
+                KillPolicy.none(),
+                FreezePolicy.followSystem(),
+                WakePolicy.allowAll(), ResourcePolicy.followSystem(),
+                RefreezePolicy.followSystem());
         List<ResidencyAppItem> source = Arrays.asList(
                 item("Balanced", balanced.packageName(), false, true, balanced),
-                item("Active", disabledActive.packageName(), false, true, disabledActive));
+                item("Active", disabledActive.packageName(), false, true, disabledActive),
+                item("Downgrade", killDowngrade.packageName(), false, true, killDowngrade));
 
-        List<ResidencyAppItem> modes = ResidencyAppFilter.apply(
+        List<ResidencyAppItem> neverFreeze = ResidencyAppFilter.apply(
                 source,
                 ResidencyAppCatalog.Source.MANAGED,
                 "",
-                ResidencyAppFilter.ModeFilter.ACTIVE,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.NEVER_FREEZE,
+                ResidencyAppFilter.StatusFilter.ALL,
+                false);
+        List<ResidencyAppItem> killNone = ResidencyAppFilter.apply(
+                source,
+                ResidencyAppCatalog.Source.MANAGED,
+                "",
+                ResidencyAppFilter.KillFilter.NONE,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.ALL,
                 false);
         List<ResidencyAppItem> disabled = ResidencyAppFilter.apply(
                 source,
                 ResidencyAppCatalog.Source.MANAGED,
                 "",
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.DISABLED,
                 false);
 
-        assertEquals(1, modes.size());
-        assertEquals(disabledActive.packageName(), modes.get(0).packageName());
+        assertEquals(1, neverFreeze.size());
+        assertEquals(disabledActive.packageName(), neverFreeze.get(0).packageName());
+        assertEquals(1, killNone.size());
+        assertEquals(killDowngrade.packageName(), killNone.get(0).packageName());
         assertEquals(1, disabled.size());
         assertEquals(disabledActive.packageName(), disabled.get(0).packageName());
     }
@@ -62,14 +87,16 @@ public final class ResidencyAppFilterTest {
                 source,
                 ResidencyAppCatalog.Source.PICKER,
                 "",
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.ALL,
                 false);
         List<ResidencyAppItem> withSystem = ResidencyAppFilter.apply(
                 source,
                 ResidencyAppCatalog.Source.PICKER,
                 "",
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.ALL,
                 true);
 
@@ -97,7 +124,8 @@ public final class ResidencyAppFilterTest {
                 source,
                 ResidencyAppCatalog.Source.PICKER,
                 "",
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.ALL,
                 true);
 
@@ -131,7 +159,8 @@ public final class ResidencyAppFilterTest {
                 source,
                 ResidencyAppCatalog.Source.PICKER,
                 "",
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.UNMANAGED,
                 false);
         assertEquals(1, unmanagedOnly.size());
@@ -144,7 +173,8 @@ public final class ResidencyAppFilterTest {
                 source,
                 ResidencyAppCatalog.Source.PICKER,
                 query,
-                ResidencyAppFilter.ModeFilter.ALL,
+                ResidencyAppFilter.KillFilter.ANY,
+                ResidencyAppFilter.FreezeFilter.ANY,
                 ResidencyAppFilter.StatusFilter.ALL,
                 false);
     }
@@ -169,8 +199,11 @@ public final class ResidencyAppFilterTest {
             AppResidencyPolicy policy, boolean enabled) {
         return new AppResidencyPolicy(
                 policy.packageName(),
+                policy.userId(),
                 enabled,
                 policy.mode(),
+                policy.killOverride(),
+                policy.freezeOverride(),
                 policy.killPolicy(),
                 policy.freezePolicy(),
                 policy.wakePolicy(),

@@ -176,19 +176,27 @@ public final class ResidencyPolicyDetailActivityTest {
         ResidencyPolicyDetailActivity activity = controller.get();
         CenteredDropdownTextView selector =
                 activity.findViewById(R.id.residency_detail_preset_selector);
-        assertEquals(2, selector.getAdapter().getCount());
+        assertEquals(4, selector.getAdapter().getCount());
 
-        // Select "跟随系统" (index 0) -> all kill switches off.
+        // Select "不防杀" (index 0) -> all kill switches off.
         selector.getOnItemClickListener().onItemClick(null, null, 0, 0);
         assertFalse(((MaterialSwitch) activity.findViewById(R.id.residency_kill_power)).isChecked());
-        assertEquals(activity.getString(R.string.residency_preset_follow_system),
+        assertEquals(activity.getString(R.string.kill_level_none),
                 selector.getText().toString());
 
-        // Select "全面保护" (index 1) from dropdown -> all kill switches on.
+        // Select "标准" (index 1) -> 3 basic switches on, fast clear off.
         selector.getOnItemClickListener().onItemClick(null, null, 1, 1);
         assertTrue(((MaterialSwitch) activity.findViewById(R.id.residency_kill_power)).isChecked());
+        assertFalse(((MaterialSwitch) activity.findViewById(R.id.residency_kill_fast_clear))
+                .isChecked());
+        assertEquals(activity.getString(R.string.kill_level_standard),
+                selector.getText().toString());
+
+        // Select "全部防杀" (index 3) from dropdown -> all kill switches on.
+        selector.getOnItemClickListener().onItemClick(null, null, 3, 3);
+        assertTrue(((MaterialSwitch) activity.findViewById(R.id.residency_kill_power)).isChecked());
         assertTrue(((MaterialSwitch) activity.findViewById(R.id.residency_kill_process)).isChecked());
-        assertEquals(activity.getString(R.string.residency_preset_full_protection),
+        assertEquals(activity.getString(R.string.kill_level_all),
                 selector.getText().toString());
 
         // Manually uncheck one switch -> dropdown text switches to "自定义".

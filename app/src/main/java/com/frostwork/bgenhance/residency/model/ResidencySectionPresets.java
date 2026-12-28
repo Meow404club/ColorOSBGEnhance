@@ -12,6 +12,10 @@ public final class ResidencySectionPresets {
     private static final long FIFTEEN_MINUTES_MS = 900_000L;
 
     private static final KillPolicy KILL_FOLLOW_SYSTEM = KillPolicy.none();
+    private static final KillPolicy KILL_STANDARD = new KillPolicy(
+            true, true, true, false, false, false, false, false);
+    private static final KillPolicy KILL_STRONG = new KillPolicy(
+            true, true, true, true, true, true, false, false);
     private static final KillPolicy KILL_FULL_PROTECTION = KillPolicy.all();
 
     private static final FreezePolicy FREEZE_FOLLOW_SYSTEM = FreezePolicy.followSystem();
@@ -60,6 +64,8 @@ public final class ResidencySectionPresets {
 
     public enum KillPreset {
         FOLLOW_SYSTEM,
+        STANDARD,
+        STRONG,
         FULL_PROTECTION,
         CUSTOM
     }
@@ -97,6 +103,8 @@ public final class ResidencySectionPresets {
     public static KillPolicy killPolicy(KillPreset preset) {
         switch (Objects.requireNonNull(preset, "preset")) {
             case FOLLOW_SYSTEM: return KILL_FOLLOW_SYSTEM;
+            case STANDARD: return KILL_STANDARD;
+            case STRONG: return KILL_STRONG;
             case FULL_PROTECTION: return KILL_FULL_PROTECTION;
             case CUSTOM:
             default: throw customHasNoFixedPolicy(preset);
@@ -106,6 +114,8 @@ public final class ResidencySectionPresets {
     public static KillPreset matchKillPolicy(KillPolicy policy) {
         Objects.requireNonNull(policy, "policy");
         if (KILL_FOLLOW_SYSTEM.equals(policy)) return KillPreset.FOLLOW_SYSTEM;
+        if (KILL_STANDARD.equals(policy)) return KillPreset.STANDARD;
+        if (KILL_STRONG.equals(policy)) return KillPreset.STRONG;
         if (KILL_FULL_PROTECTION.equals(policy)) return KillPreset.FULL_PROTECTION;
         return KillPreset.CUSTOM;
     }

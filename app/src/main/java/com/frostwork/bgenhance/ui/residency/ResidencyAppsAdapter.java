@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 import com.frostwork.bgenhance.R;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
-import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -174,22 +173,33 @@ public final class ResidencyAppsAdapter
                 status.setTextColor(context.getColor(R.color.chip_text));
                 return;
             }
-            ResidencyMode mode = policy.mode();
-            if (mode == ResidencyMode.BALANCED) {
-                status.setBackgroundResource(R.drawable.bg_mode_balanced);
-                status.setTextColor(context.getColor(R.color.mode_balanced_text));
-            } else if (mode == ResidencyMode.LOW_POWER) {
-                status.setBackgroundResource(R.drawable.bg_mode_low_power);
-                status.setTextColor(context.getColor(R.color.mode_low_power_text));
-            } else if (mode == ResidencyMode.ACTIVE) {
-                status.setBackgroundResource(R.drawable.bg_mode_active);
-                status.setTextColor(context.getColor(R.color.mode_active_text));
-            } else if (mode == ResidencyMode.CUSTOM) {
-                status.setBackgroundResource(R.drawable.bg_mode_custom);
-                status.setTextColor(context.getColor(R.color.mode_custom_text));
-            } else {
-                status.setBackgroundResource(R.drawable.bg_residency_badge_neutral);
-                status.setTextColor(context.getColor(R.color.chip_text));
+            ResidencyAxisMapper.BadgeTone tone = ResidencyAxisMapper.badgeTone(policy);
+            switch (tone) {
+                case BALANCED:
+                    status.setBackgroundResource(R.drawable.bg_mode_balanced);
+                    status.setTextColor(context.getColor(R.color.mode_balanced_text));
+                    break;
+                case LOW_POWER:
+                    status.setBackgroundResource(R.drawable.bg_mode_low_power);
+                    status.setTextColor(context.getColor(R.color.mode_low_power_text));
+                    break;
+                case ACTIVE:
+                    status.setBackgroundResource(R.drawable.bg_mode_active);
+                    status.setTextColor(context.getColor(R.color.mode_active_text));
+                    break;
+                case WARNING:
+                    status.setBackgroundResource(R.drawable.bg_diagnostics_status_warning);
+                    status.setTextColor(context.getColor(R.color.banner_warning_text));
+                    break;
+                case CUSTOM:
+                    status.setBackgroundResource(R.drawable.bg_mode_custom);
+                    status.setTextColor(context.getColor(R.color.mode_custom_text));
+                    break;
+                case NEUTRAL:
+                default:
+                    status.setBackgroundResource(R.drawable.bg_residency_badge_neutral);
+                    status.setTextColor(context.getColor(R.color.chip_text));
+                    break;
             }
         }
     }
@@ -208,7 +218,7 @@ public final class ResidencyAppsAdapter
         AppResidencyPolicy policy = item.policy();
         if (policy == null) return context.getString(R.string.residency_status_unmanaged);
         if (!policy.enabled()) return context.getString(R.string.residency_status_disabled);
-        return context.getString(ResidencyUiText.modeName(policy.mode()));
+        return ResidencyAxisMapper.formatSummary(context, policy);
     }
 
     private static final class AppDiff extends DiffUtil.Callback {

@@ -59,7 +59,8 @@ public final class ResidencyAppsViewModel implements AutoCloseable {
     private final ExecutorService executor;
     private List<ResidencyAppItem> loadedItems = Collections.emptyList();
     private boolean loadedIncludesSystemApps;
-    private ResidencyAppFilter.ModeFilter modeFilter = ResidencyAppFilter.ModeFilter.ALL;
+    private ResidencyAppFilter.KillFilter killFilter = ResidencyAppFilter.KillFilter.ANY;
+    private ResidencyAppFilter.FreezeFilter freezeFilter = ResidencyAppFilter.FreezeFilter.ANY;
     private ResidencyAppFilter.StatusFilter statusFilter = ResidencyAppFilter.StatusFilter.ALL;
     private String query = "";
     private boolean showSystemApps;
@@ -130,10 +131,18 @@ public final class ResidencyAppsViewModel implements AutoCloseable {
         rebuild(loading);
     }
 
-    public void setModeFilter(ResidencyAppFilter.ModeFilter modeFilter) {
-        Objects.requireNonNull(modeFilter, "modeFilter");
-        if (this.modeFilter == modeFilter) return;
-        this.modeFilter = modeFilter;
+    public void setKillFilter(ResidencyAppFilter.KillFilter killFilter) {
+        Objects.requireNonNull(killFilter, "killFilter");
+        if (this.killFilter == killFilter) return;
+        this.killFilter = killFilter;
+        visibleLimit = PAGE_SIZE;
+        rebuild(loading);
+    }
+
+    public void setFreezeFilter(ResidencyAppFilter.FreezeFilter freezeFilter) {
+        Objects.requireNonNull(freezeFilter, "freezeFilter");
+        if (this.freezeFilter == freezeFilter) return;
+        this.freezeFilter = freezeFilter;
         visibleLimit = PAGE_SIZE;
         rebuild(loading);
     }
@@ -173,7 +182,7 @@ public final class ResidencyAppsViewModel implements AutoCloseable {
             return;
         }
         List<ResidencyAppItem> filtered = ResidencyAppFilter.apply(
-                loadedItems, source, query, modeFilter, statusFilter, showSystemApps);
+                loadedItems, source, query, killFilter, freezeFilter, statusFilter, showSystemApps);
         if (filtered.isEmpty()) {
             publish(new State(Status.EMPTY, Collections.emptyList(), 0, false, refreshing));
             return;

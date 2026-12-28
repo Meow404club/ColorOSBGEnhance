@@ -32,7 +32,8 @@
                 <com.google.android.material.appbar.MaterialToolbar
                     android:id="@+id/toolbar"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="?attr/actionBarSize"
                     android:background="@android:color/transparent"
                     app:navigationContentDescription="@string/back"
                     app:navigationIcon="@drawable/ic_arrow_back"
@@ -100,49 +101,58 @@
                             android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Option" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <TextView
-                        android:id="@+id/residency_mode_filter_label"
+                    <HorizontalScrollView
+                        android:id="@+id/residency_filter_chips_scroll"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:labelFor="@id/residency_mode_filter"
-                        android:text="@string/residency_filter_mode_hint"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+                        android:clipToPadding="false"
+                        android:overScrollMode="ifContentScrolls"
+                        android:scrollbars="none">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.ColorOSBgEnhance.Dropdown"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp">
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                    <com.frostwork.bgenhance.ui.residency.CenteredDropdownTextView
-                            style="@style/Widget.ColorOSBgEnhance.DropdownValue"
-                            android:id="@+id/residency_mode_filter"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_filter_kill"
+                                style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:checkable="false"
+                                android:text="@string/residency_filter_chip_kill_default" />
 
-                    <TextView
-                        android:id="@+id/residency_status_filter_label"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:labelFor="@id/residency_status_filter"
-                        android:text="@string/residency_filter_status_hint"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_filter_freeze"
+                                style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:checkable="false"
+                                android:text="@string/residency_filter_chip_freeze_default" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.ColorOSBgEnhance.Dropdown"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp">
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_filter_status"
+                                style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:checkable="false"
+                                android:text="@string/residency_filter_chip_status_default" />
 
-                    <com.frostwork.bgenhance.ui.residency.CenteredDropdownTextView
-                            style="@style/Widget.ColorOSBgEnhance.DropdownValue"
-                            android:id="@+id/residency_status_filter"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_filter_reset"
+                                style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="false"
+                                android:text="@string/residency_filter_chip_reset"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
                 </LinearLayout>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
@@ -180,120 +190,120 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/residency_app_list"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:clipToPadding="false"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="80dp"
-                    android:scrollbars="vertical" />
-
-                <LinearLayout
-                    android:id="@+id/residency_loading_state"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:accessibilityLiveRegion="polite"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <com.google.android.material.progressindicator.CircularProgressIndicator
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:indeterminate="true" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:gravity="center"
-                        android:text="@string/residency_loading"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
-                </LinearLayout>
-
-                <ScrollView
-                    android:id="@+id/residency_empty_state"
-                    android:accessibilityLiveRegion="polite"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:fillViewport="true"
-                    android:visibility="gone">
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/residency_app_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="80dp"
+                        android:scrollbars="vertical" />
 
                     <LinearLayout
+                        android:id="@+id/residency_loading_state"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
+                        android:accessibilityLiveRegion="polite"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="16dp">
 
-                        <TextView
-                            android:id="@+id/residency_empty_title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center"
-                            android:text="@string/residency_empty_title"
-                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+                        <com.google.android.material.progressindicator.CircularProgressIndicator
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:indeterminate="true" />
 
                         <TextView
-                            android:id="@+id/residency_empty_summary"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:gravity="center"
-                            android:text="@string/residency_empty_summary"
-                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/residency_empty_action"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="@string/residency_add_app"
-                            app:icon="@drawable/ic_residency_add"
-                            app:iconGravity="textStart" />
+                            android:gravity="center"
+                            android:text="@string/residency_loading"
+                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
                     </LinearLayout>
-                </ScrollView>
 
-                <ScrollView
-                    android:id="@+id/residency_error_state"
-                    android:accessibilityLiveRegion="polite"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:fillViewport="true"
-                    android:visibility="gone">
-
-                    <LinearLayout
+                    <ScrollView
+                        android:id="@+id/residency_empty_state"
+                        android:accessibilityLiveRegion="polite"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:layout_height="match_parent"
+                        android:fillViewport="true"
+                        android:visibility="gone">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="center"
-                            android:text="@string/residency_load_error_title"
-                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+                            android:orientation="vertical"
+                            android:padding="16dp">
 
-                        <TextView
+                            <TextView
+                                android:id="@+id/residency_empty_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:text="@string/residency_empty_title"
+                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+
+                            <TextView
+                                android:id="@+id/residency_empty_summary"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:text="@string/residency_empty_summary"
+                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/residency_empty_action"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/residency_add_app"
+                                app:icon="@drawable/ic_residency_add"
+                                app:iconGravity="textStart" />
+                        </LinearLayout>
+                    </ScrollView>
+
+                    <ScrollView
+                        android:id="@+id/residency_error_state"
+                        android:accessibilityLiveRegion="polite"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:fillViewport="true"
+                        android:visibility="gone">
+
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
                             android:gravity="center"
-                            android:text="@string/residency_load_error_summary"
-                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
+                            android:orientation="vertical"
+                            android:padding="16dp">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/residency_retry"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/residency_retry" />
-                    </LinearLayout>
-                </ScrollView>
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:text="@string/residency_load_error_title"
+                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:text="@string/residency_load_error_summary"
+                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/residency_retry"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/residency_retry" />
+                        </LinearLayout>
+                    </ScrollView>
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

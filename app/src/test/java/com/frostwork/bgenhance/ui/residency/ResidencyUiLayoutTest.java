@@ -43,7 +43,7 @@ public final class ResidencyUiLayoutTest {
 
         View root = inflate(R.layout.activity_residency_policy);
         View risk = root.findViewById(R.id.residency_risk_notices);
-        View custom = root.findViewById(R.id.residency_custom_section);
+        View custom = root.findViewById(R.id.residency_freeze_details_section);
         assertNotNull(risk);
         assertNotNull(custom);
         assertTrue(risk.getParent() == custom.getParent());
@@ -58,6 +58,8 @@ public final class ResidencyUiLayoutTest {
         View importer = inflate(R.layout.activity_residency_import);
 
         assertHasDescription(policy, R.id.residency_policy_enabled);
+        assertHasDescription(policy, R.id.residency_kill_override_switch);
+        assertHasDescription(policy, R.id.residency_freeze_override_switch);
         assertHasDescription(picker, R.id.residency_show_system);
         assertHasDescription(importer, R.id.residency_import_kill);
         assertTrue(importer.findViewById(R.id.residency_import_progress).isClickable());
@@ -132,19 +134,19 @@ public final class ResidencyUiLayoutTest {
     }
 
     @Test
-    public void residencyFiltersExposeTheirVisibleLabelsToAccessibilityServices() {
+    public void residencyFiltersUseCompactSingleRowChipsInPortraitAndLandscape() {
         View portrait = inflate(
                 portraitContext(1f), R.layout.item_residency_apps_header);
-        assertEquals(R.id.residency_mode_filter,
-                portrait.findViewById(R.id.residency_mode_filter_label).getLabelFor());
-        assertEquals(R.id.residency_status_filter,
-                portrait.findViewById(R.id.residency_status_filter_label).getLabelFor());
+        assertNotNull(portrait.findViewById(R.id.chip_filter_kill));
+        assertNotNull(portrait.findViewById(R.id.chip_filter_freeze));
+        assertNotNull(portrait.findViewById(R.id.chip_filter_status));
+        assertNotNull(portrait.findViewById(R.id.chip_filter_reset));
 
         View landscape = inflate(landscapeContext(1f), R.layout.activity_residency_apps);
-        assertEquals(R.id.residency_mode_filter,
-                landscape.findViewById(R.id.residency_mode_filter_label).getLabelFor());
-        assertEquals(R.id.residency_status_filter,
-                landscape.findViewById(R.id.residency_status_filter_label).getLabelFor());
+        assertNotNull(landscape.findViewById(R.id.chip_filter_kill));
+        assertNotNull(landscape.findViewById(R.id.chip_filter_freeze));
+        assertNotNull(landscape.findViewById(R.id.chip_filter_status));
+        assertNotNull(landscape.findViewById(R.id.chip_filter_reset));
     }
 
     @Test
@@ -272,19 +274,16 @@ public final class ResidencyUiLayoutTest {
     public void residencyInputsShareFilledMaterialStyling() {
         View apps = inflate(R.layout.item_residency_apps_header);
         View picker = inflate(R.layout.item_residency_app_picker_header);
-        View policy = inflate(R.layout.activity_residency_policy);
+        View detail = inflate(R.layout.activity_residency_policy_detail);
 
-        assertFilled(apps, R.id.residency_mode_filter);
-        assertFilled(apps, R.id.residency_status_filter);
+        assertFilled(apps, R.id.residency_search);
         assertFilled(picker, R.id.residency_search);
-        assertFilled(policy, R.id.residency_mode_selector);
+        assertFilled(detail, R.id.residency_detail_preset_selector);
     }
 
     @Test
     public void everyResidencyDropdownIsCenteredAndUsesTitleTypography() {
         ContextThemeWrapper portrait = portraitContext(1f);
-        assertDropdownValue(
-                portrait, R.layout.activity_residency_policy, R.id.residency_mode_selector);
         assertDropdownValue(
                 portrait,
                 R.layout.activity_residency_policy_detail,
@@ -297,15 +296,6 @@ public final class ResidencyUiLayoutTest {
                 portrait,
                 R.layout.activity_residency_policy_detail,
                 R.id.residency_alarm_selector);
-        assertDropdownValue(
-                portrait, R.layout.item_residency_apps_header, R.id.residency_mode_filter);
-        assertDropdownValue(
-                portrait, R.layout.item_residency_apps_header, R.id.residency_status_filter);
-        ContextThemeWrapper landscape = landscapeContext(1f);
-        assertDropdownValue(
-                landscape, R.layout.activity_residency_apps, R.id.residency_mode_filter);
-        assertDropdownValue(
-                landscape, R.layout.activity_residency_apps, R.id.residency_status_filter);
         TypedArray style = portrait.obtainStyledAttributes(
                 R.style.TextAppearance_ColorOSBgEnhance_DropdownValue,
                 new int[] {android.R.attr.fontFamily});
@@ -331,15 +321,6 @@ public final class ResidencyUiLayoutTest {
                 portrait,
                 R.layout.activity_residency_policy_detail,
                 R.id.residency_alarm_label);
-        assertDropdownLabel(
-                portrait, R.layout.item_residency_apps_header, R.id.residency_mode_filter_label);
-        assertDropdownLabel(
-                portrait, R.layout.item_residency_apps_header, R.id.residency_status_filter_label);
-        ContextThemeWrapper landscape = landscapeContext(1f);
-        assertDropdownLabel(
-                landscape, R.layout.activity_residency_apps, R.id.residency_mode_filter_label);
-        assertDropdownLabel(
-                landscape, R.layout.activity_residency_apps, R.id.residency_status_filter_label);
         TypedArray titleStyle = portrait.obtainStyledAttributes(
                 R.style.TextAppearance_ColorOSBgEnhance_SettingTitle,
                 new int[] {android.R.attr.fontFamily});
@@ -353,23 +334,15 @@ public final class ResidencyUiLayoutTest {
     @Test
     public void enlargedTextStacksCompactFilterRowsAboveFullWidthDropdowns() {
         ContextThemeWrapper context = portraitContext(2f);
-        View apps = inflate(context, R.layout.item_residency_apps_header);
+        View detail = inflate(context, R.layout.activity_residency_policy_detail);
         ResidencyFilterRows.stackForLargeText(
-                apps,
+                detail,
                 2f,
-                R.id.residency_mode_filter_row,
-                R.id.residency_mode_filter_label,
-                R.id.residency_mode_filter);
-        ResidencyFilterRows.stackForLargeText(
-                apps,
-                2f,
-                R.id.residency_status_filter_row,
-                R.id.residency_status_filter_label,
-                R.id.residency_status_filter);
+                R.id.residency_detail_preset_row,
+                R.id.residency_detail_preset_label,
+                R.id.residency_detail_preset_selector);
         assertStackedFilterRow(
-                apps, R.id.residency_mode_filter_row, R.id.residency_mode_filter);
-        assertStackedFilterRow(
-                apps, R.id.residency_status_filter_row, R.id.residency_status_filter);
+                detail, R.id.residency_detail_preset_row, R.id.residency_detail_preset_selector);
     }
 
     @Test
@@ -395,8 +368,8 @@ public final class ResidencyUiLayoutTest {
                 >= context.getResources().getDimensionPixelSize(R.dimen.field_min_height));
 
         MaterialAutoCompleteTextView field = inflate(
-                context, R.layout.item_residency_apps_header)
-                .findViewById(R.id.residency_mode_filter);
+                context, R.layout.activity_residency_policy_detail)
+                .findViewById(R.id.residency_detail_preset_selector);
         Drawable background = field.getDropDownBackground();
         assertNotNull(background);
         assertEquals(dp(context, 4), field.getDropDownVerticalOffset());
@@ -529,19 +502,19 @@ public final class ResidencyUiLayoutTest {
     }
 
     @Test
-    public void primaryCustomSectionContainsOnlyFiveCompactPresetRows() {
+    public void primaryOverrideCardsExposeAccessibleSectionRowsWithoutInlineInputs() {
         View policy = inflate(R.layout.activity_residency_policy);
-        View custom = policy.findViewById(R.id.residency_custom_section);
-
-        assertPresetRowAccessibility(custom, R.id.residency_kill_section_row);
-        assertPresetRowAccessibility(custom, R.id.residency_freeze_section_row);
-        assertPresetRowAccessibility(custom, R.id.residency_wake_section_row);
-        assertPresetRowAccessibility(custom, R.id.residency_resource_section_row);
-        assertPresetRowAccessibility(custom, R.id.residency_refreeze_section_row);
+        assertPresetRowAccessibility(policy, R.id.residency_kill_section_row);
+        assertPresetRowAccessibility(policy, R.id.residency_freeze_section_row);
+        assertPresetRowAccessibility(policy, R.id.residency_wake_section_row);
+        assertPresetRowAccessibility(policy, R.id.residency_resource_section_row);
+        assertPresetRowAccessibility(policy, R.id.residency_refreeze_section_row);
         assertEquals(0, countViewsOfType(
-                custom, com.google.android.material.materialswitch.MaterialSwitch.class));
+                policy.findViewById(R.id.residency_freeze_details_section),
+                com.google.android.material.materialswitch.MaterialSwitch.class));
         assertEquals(0, countViewsOfType(
-                custom, com.google.android.material.textfield.TextInputEditText.class));
+                policy.findViewById(R.id.residency_freeze_details_section),
+                com.google.android.material.textfield.TextInputEditText.class));
     }
 
     private static void assertPresetRowAccessibility(View root, int rowId) {
@@ -555,15 +528,17 @@ public final class ResidencyUiLayoutTest {
     }
 
     @Test
-    public void doubleFontScaleKeepsLongestFilterValuesVisible() {
+    public void doubleFontScaleKeepsFilterChipsReadableInsideHorizontalScrollBar() {
         ContextThemeWrapper context = portraitContext(2f);
         View apps = inflate(context, R.layout.item_residency_apps_header);
         apps.findViewById(R.id.residency_filters).setVisibility(View.VISIBLE);
-        assertNoEllipsis(
-                apps, context, R.id.residency_mode_filter, "系统管理");
-        assertNoEllipsis(
-                apps, context, R.id.residency_status_filter, "全部状态");
-
+        measure(apps, context, 360, 1000);
+        View killChip = apps.findViewById(R.id.chip_filter_kill);
+        View freezeChip = apps.findViewById(R.id.chip_filter_freeze);
+        View statusChip = apps.findViewById(R.id.chip_filter_status);
+        assertTrue(killChip.getMeasuredWidth() > 0);
+        assertTrue(freezeChip.getMeasuredWidth() > 0);
+        assertTrue(statusChip.getMeasuredWidth() > 0);
     }
 
     @Test

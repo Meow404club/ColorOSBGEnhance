@@ -2,6 +2,7 @@ package com.frostwork.bgenhance.ui.residency;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -10,11 +11,11 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.view.View;
+import android.widget.TextView;
 import com.frostwork.bgenhance.ModuleSettings;
 import com.frostwork.bgenhance.R;
-import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.textfield.TextInputLayout;
+import com.google.android.material.slider.Slider;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -42,7 +43,7 @@ public final class ResidencyPolicyActivityTest {
     }
 
     @Test
-    public void overallDisableLocksModeAndCustomEditorsButKeepsEnableRowActionable()
+    public void overallDisableLocksBothOverrideCardsButKeepsEnableRowActionable()
             throws Exception {
         install(ALLOWED_PACKAGE, 10_321);
         ActivityController<ResidencyPolicyActivity> controller = controller(ALLOWED_PACKAGE);
@@ -51,25 +52,37 @@ public final class ResidencyPolicyActivityTest {
 
         MaterialSwitch enabled = activity.findViewById(R.id.residency_policy_enabled);
         View enabledRow = activity.findViewById(R.id.residency_policy_enabled_row);
+        MaterialSwitch killOverride = activity.findViewById(R.id.residency_kill_override_switch);
+        MaterialSwitch freezeOverride =
+                activity.findViewById(R.id.residency_freeze_override_switch);
+        Slider killSlider = activity.findViewById(R.id.residency_kill_slider);
+
         assertTrue(enabled.isEnabled());
         assertEquals(enabled.isEnabled(), enabledRow.isEnabled());
+        assertTrue(killOverride.isChecked());
+        assertFalse(freezeOverride.isChecked());
+        assertTrue(killSlider.isEnabled());
 
         enabled.setChecked(false);
 
         assertTrue(enabled.isEnabled());
         assertEquals(enabled.isEnabled(), enabledRow.isEnabled());
         assertTrue(enabledRow.isClickable());
-        assertModeLockedAndCannotChange(activity, ResidencyMode.BALANCED);
-        assertFalse(activity.findViewById(R.id.residency_custom_section).isEnabled());
+        assertFalse(killOverride.isEnabled());
+        assertFalse(freezeOverride.isEnabled());
+        assertFalse(killSlider.isEnabled());
+        assertFalse(activity.findViewById(R.id.residency_kill_section_row).isEnabled());
 
         assertTrue(enabledRow.performClick());
         assertTrue(enabled.isChecked());
-        assertTrue(activity.findViewById(R.id.residency_mode_selector_layout).isEnabled());
+        assertTrue(killOverride.isEnabled());
+        assertTrue(freezeOverride.isEnabled());
+        assertTrue(killSlider.isEnabled());
         controller.pause().stop().destroy();
     }
 
     @Test
-    public void savingDisablesEnableRowAndModeWithoutLeavingRippleOnlyActions()
+    public void savingDisablesEnableRowAndOverrideCardsWithoutLeavingRippleOnlyActions()
             throws Exception {
         install(ALLOWED_PACKAGE, 10_322);
         ActivityController<ResidencyPolicyActivity> controller = controller(ALLOWED_PACKAGE);
@@ -84,12 +97,13 @@ public final class ResidencyPolicyActivityTest {
         assertEquals(enabled.isEnabled(), enabledRow.isEnabled());
         assertFalse(enabledRow.isClickable());
         assertFalse(enabledRow.isFocusable());
-        assertModeLockedAndCannotChange(activity, ResidencyMode.BALANCED);
+        assertFalse(activity.findViewById(R.id.residency_kill_override_switch).isEnabled());
+        assertFalse(activity.findViewById(R.id.residency_freeze_override_switch).isEnabled());
         controller.pause().stop().destroy();
     }
 
     @Test
-    public void restrictedApplicationCannotUseModeIconDropdownOrItemCallback()
+    public void restrictedApplicationLocksBothCardsAndHidesApplyNotice()
             throws Exception {
         install(RESTRICTED_PACKAGE, 9_999);
         ActivityController<ResidencyPolicyActivity> controller = controller(RESTRICTED_PACKAGE);
@@ -103,12 +117,13 @@ public final class ResidencyPolicyActivityTest {
         assertFalse(enabledRow.isClickable());
         assertEquals(View.GONE,
                 activity.findViewById(R.id.residency_policy_apply_notice).getVisibility());
-        assertModeLockedAndCannotChange(activity, ResidencyMode.BALANCED);
+        assertFalse(activity.findViewById(R.id.residency_kill_override_switch).isEnabled());
+        assertFalse(activity.findViewById(R.id.residency_freeze_override_switch).isEnabled());
         controller.pause().stop().destroy();
     }
 
     @Test
-    public void clickingCustomSectionRowOpensDetailEditorDirectlyAndTracksUnsavedState()
+    public void symmetricalSlidersToggleOverridesUpdateLiveTextAndLaunchDetailEditors()
             throws Exception {
         install(ALLOWED_PACKAGE, 10_323);
         ActivityController<ResidencyPolicyActivity> controller = controller(ALLOWED_PACKAGE);
@@ -116,61 +131,35 @@ public final class ResidencyPolicyActivityTest {
         awaitReady(activity);
 
         assertFalse(activity.hasUnsavedChanges());
-        CenteredDropdownTextView selector =
-                activity.findViewById(R.id.residency_mode_selector);
-        selector.getOnItemClickListener().onItemClick(
-                null, null, ResidencyMode.CUSTOM.ordinal(), ResidencyMode.CUSTOM.ordinal());
-        assertTrue(activity.hasUnsavedChanges());
+        assertEquals(View.VISIBLE,
+                activity.findViewById(R.id.residency_kill_override_controls).getVisibility());
+        assertEquals(View.GONE,
+                activity.findViewById(R.id.residency_freeze_override_controls).getVisibility());
+        assertEquals(View.VISIBLE,
+                activity.findViewById(R.id.residency_freeze_follow_global_summary).getVisibility());
 
+        // Turn ON freeze override -> expands bidirectional freeze slider at center (跟随系统).
+        MaterialSwitch freezeOverride =
+                activity.findViewById(R.id.residency_freeze_override_switch);
+        freezeOverride.setChecked(true);
+        assertTrue(activity.hasUnsavedChanges());
+        assertEquals(View.VISIBLE,
+                activity.findViewById(R.id.residency_freeze_override_controls).getVisibility());
+        Slider freezeSlider = activity.findViewById(R.id.residency_freeze_slider);
+        assertEquals(2f, freezeSlider.getValue(), 0.01f);
+        assertEquals(activity.getString(R.string.freeze_level_system),
+                ((TextView) activity.findViewById(R.id.residency_freeze_level_title))
+                        .getText().toString());
+
+        // Clicking kill detail row launches ResidencyPolicyDetailActivity.
         activity.findViewById(R.id.residency_kill_section_row).performClick();
         ShadowActivity shadowActivity = Shadow.extract(activity);
         Intent launched = shadowActivity.getNextStartedActivity();
-        assertTrue(launched != null);
+        assertNotNull(launched);
         assertEquals(
                 new ComponentName(activity, ResidencyPolicyDetailActivity.class),
                 launched.getComponent());
         controller.pause().stop().destroy();
-    }
-
-    private static void assertModeLockedAndCannotChange(
-            ResidencyPolicyActivity activity, ResidencyMode expected) {
-        CenteredDropdownTextView selector =
-                activity.findViewById(R.id.residency_mode_selector);
-        TextInputLayout layout =
-                activity.findViewById(R.id.residency_mode_selector_layout);
-        String[] labels = activity.getResources().getStringArray(
-                R.array.residency_policy_modes);
-
-        assertFalse(layout.isEnabled());
-        View endIcon = layout.findViewById(
-                com.google.android.material.R.id.text_input_end_icon);
-        assertFalse(endIcon.isEnabled());
-        assertFalse(selector.isEnabled());
-        selector.showDropDown();
-        assertFalse(selector.isPopupShowing());
-        endIcon.performClick();
-        assertFalse(selector.isPopupShowing());
-
-        // Model Material's ordering: selected text may be replaced before OnItemClick runs.
-        selector.setText(labels[ResidencyMode.ACTIVE.ordinal()], false);
-        selector.getOnItemClickListener().onItemClick(
-                null, null, ResidencyMode.ACTIVE.ordinal(), ResidencyMode.ACTIVE.ordinal());
-
-        assertEquals(labels[expected.ordinal()], selector.getText().toString());
-        assertEquals(activity.getString(modeSummary(expected)),
-                ((android.widget.TextView) activity.findViewById(
-                        R.id.residency_mode_selected_summary)).getText().toString());
-    }
-
-    private static int modeSummary(ResidencyMode mode) {
-        switch (mode) {
-            case SYSTEM: return R.string.residency_mode_system_summary;
-            case BALANCED: return R.string.residency_mode_balanced_summary;
-            case LOW_POWER: return R.string.residency_mode_low_power_summary;
-            case ACTIVE: return R.string.residency_mode_active_summary;
-            case CUSTOM: return R.string.residency_mode_custom_summary;
-            default: throw new AssertionError(mode);
-        }
     }
 
     private static ActivityController<ResidencyPolicyActivity> controller(String packageName) {

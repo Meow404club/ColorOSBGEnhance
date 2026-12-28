@@ -1,6 +1,7 @@
 package com.frostwork.bgenhance.ui.residency;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,11 +11,13 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.frostwork.bgenhance.ModuleApplication;
 import com.frostwork.bgenhance.ModuleSettings;
 import com.frostwork.bgenhance.R;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
 import com.frostwork.bgenhance.residency.model.FreezePolicy;
 import com.frostwork.bgenhance.residency.model.KillPolicy;
@@ -28,24 +31,29 @@ import com.frostwork.bgenhance.residency.model.WakeMode;
 import com.frostwork.bgenhance.residency.model.WakePolicy;
 import com.frostwork.bgenhance.residency.model.WakeSource;
 import com.frostwork.bgenhance.residency.runtime.ResidencyHookRequirements;
+import com.frostwork.bgenhance.ui.FeatureCatalog;
+import com.frostwork.bgenhance.ui.GlobalPolicyPresets;
 import com.frostwork.bgenhance.ui.HookStatusViewModel;
 import com.frostwork.bgenhance.ui.UiUtils;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.textfield.TextInputLayout;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** Edits one application policy using compact presets and focused custom editors. */
+/**
+ * Edits one application policy with two symmetrical override cards:
+ * 1) Anti-Kill override switch + 4-stop slider + fine-tuning row
+ * 2) Bidirectional Freeze override switch + 5-stop slider + 4 fine-tuning rows
+ */
 public final class ResidencyPolicyActivity extends AppCompatActivity {
     public static final String EXTRA_PACKAGE_NAME = "package_name";
     public static final String EXTRA_USER_ID = "user_id";
-    private static final String STATE_SELECTED_MODE = "selected_mode";
     private static final String STATE_USER_ID = "user_id";
     private static final String STATE_FORM_READY = "form_ready";
     private static final String STATE_DRAFT = "draft";
@@ -69,7 +77,9 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
     private boolean bound;
     private boolean formEditable;
     private boolean saving;
-    private ResidencyMode selectedMode = ResidencyMode.BALANCED;
+    private boolean bindingControls;
+    private boolean draggingKillSlider;
+    private boolean draggingFreezeSlider;
     private final ModuleApplication.StateListener moduleStateListener = () ->
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) updateApplyNotice();
@@ -98,19 +108,37 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
     private View bottomBar;
     private View errorState;
     private View progress;
-    private View modeCard;
-    private View customSection;
+    private View enabledRow;
+    private MaterialSwitch enabledSwitch;
+
+    // Card 1: Anti-Kill override
+    private View killCard;
+    private View killOverrideRow;
+    private MaterialSwitch killOverrideSwitch;
+    private TextView killFollowGlobalSummary;
+    private View killOverrideControls;
+    private TextView killLevelTitle;
+    private TextView killLevelBadge;
+    private Slider killSlider;
+    private TextView killLevelSummary;
+
+    // Card 2: Bidirectional Freeze override
+    private View freezeCard;
+    private View freezeOverrideRow;
+    private MaterialSwitch freezeOverrideSwitch;
+    private TextView freezeFollowGlobalSummary;
+    private View freezeOverrideControls;
+    private TextView freezeLevelTitle;
+    private TextView freezeLevelBadge;
+    private Slider freezeSlider;
+    private TextView freezeLevelSummary;
     private View riskNotices;
     private View highRiskRow;
     private View experimentalRiskRow;
     private TextView highRiskSummary;
     private TextView experimentalRiskSummary;
+
     private TextView applyNotice;
-    private TextView modeSummary;
-    private TextInputLayout modeSelectorLayout;
-    private CenteredDropdownTextView modeSelector;
-    private View enabledRow;
-    private MaterialSwitch enabledSwitch;
     private MaterialButton saveButton;
     private MaterialButton deleteButton;
 
@@ -124,11 +152,12 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
             return;
         }
         if (savedInstanceState != null) {
-            selectedMode = parseMode(savedInstanceState.getString(STATE_SELECTED_MODE));
             if (savedInstanceState.containsKey(STATE_USER_ID)) {
                 userId = savedInstanceState.getInt(STATE_USER_ID);
             }
-            restoredDraft = savedInstanceState.getString(STATE_DRAFT);
+            if (shouldRestoreFormState(savedInstanceState)) {
+                restoredDraft = savedInstanceState.getString(STATE_DRAFT);
+            }
             pendingSection = parseSection(savedInstanceState.getString(STATE_PENDING_SECTION));
         }
         setContentView(R.layout.activity_residency_policy);
@@ -138,6 +167,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         hookStatusViewModel = HookStatusViewModel.create(this);
         hookStatusViewModel.setListener(state -> {
             hookStatus = state;
+            updateGlobalSummaries();
             updateApplyNotice();
         });
         hookStatus = hookStatusViewModel.state();
@@ -177,19 +207,19 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
             hookStatusViewModel.refresh();
             hookStatus = hookStatusViewModel.state();
         }
+        updateGlobalSummaries();
         updateApplyNotice();
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        outState.putString(STATE_SELECTED_MODE, selectedMode.name());
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putInt(STATE_USER_ID, userId);
         outState.putBoolean(STATE_FORM_READY, bound && app != null && workingDraft != null);
         if (workingDraft != null) {
             ResidencyPolicyDraft snapshot = snapshotDraft();
             outState.putString(
                     STATE_DRAFT,
-                    ResidencyPolicyEditorContract.encodeDraft(packageName, snapshot));
+                    ResidencyPolicyEditorContract.encodeDraft(packageName, userId, snapshot));
         }
         if (pendingSection != null) {
             outState.putString(STATE_PENDING_SECTION, pendingSection.name());
@@ -206,20 +236,41 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         content = findViewById(R.id.residency_policy_content);
         errorState = findViewById(R.id.residency_policy_error_state);
         progress = findViewById(R.id.residency_policy_progress);
-        modeCard = findViewById(R.id.residency_mode_card);
-        customSection = findViewById(R.id.residency_custom_section);
+        enabledRow = findViewById(R.id.residency_policy_enabled_row);
+        enabledSwitch = findViewById(R.id.residency_policy_enabled);
+
+        killCard = findViewById(R.id.residency_kill_card);
+        killOverrideRow = findViewById(R.id.residency_kill_override_row);
+        killOverrideSwitch = findViewById(R.id.residency_kill_override_switch);
+        killFollowGlobalSummary = findViewById(R.id.residency_kill_follow_global_summary);
+        killOverrideControls = findViewById(R.id.residency_kill_override_controls);
+        killLevelTitle = findViewById(R.id.residency_kill_level_title);
+        killLevelBadge = findViewById(R.id.residency_kill_level_badge);
+        killSlider = findViewById(R.id.residency_kill_slider);
+        killLevelSummary = findViewById(R.id.residency_kill_level_summary);
+
+        freezeCard = findViewById(R.id.residency_freeze_card);
+        freezeOverrideRow = findViewById(R.id.residency_freeze_override_row);
+        freezeOverrideSwitch = findViewById(R.id.residency_freeze_override_switch);
+        freezeFollowGlobalSummary = findViewById(R.id.residency_freeze_follow_global_summary);
+        freezeOverrideControls = findViewById(R.id.residency_freeze_override_controls);
+        freezeLevelTitle = findViewById(R.id.residency_freeze_level_title);
+        freezeLevelBadge = findViewById(R.id.residency_freeze_level_badge);
+        freezeSlider = findViewById(R.id.residency_freeze_slider);
+        freezeLevelSummary = findViewById(R.id.residency_freeze_level_summary);
+
         riskNotices = findViewById(R.id.residency_risk_notices);
         highRiskRow = findViewById(R.id.residency_risk_high_row);
         experimentalRiskRow = findViewById(R.id.residency_risk_experimental_row);
         highRiskSummary = findViewById(R.id.residency_risk_high_summary);
         experimentalRiskSummary = findViewById(R.id.residency_risk_experimental_summary);
         adaptRiskNoticeLayout();
+
+        if (getResources().getConfiguration().fontScale >= 1.5f) {
+            findViewById(R.id.residency_freeze_slider_center).setVisibility(View.GONE);
+        }
+
         applyNotice = findViewById(R.id.residency_policy_apply_notice);
-        modeSummary = findViewById(R.id.residency_mode_selected_summary);
-        modeSelectorLayout = findViewById(R.id.residency_mode_selector_layout);
-        modeSelector = findViewById(R.id.residency_mode_selector);
-        enabledRow = findViewById(R.id.residency_policy_enabled_row);
-        enabledSwitch = findViewById(R.id.residency_policy_enabled);
         saveButton = findViewById(R.id.residency_policy_save);
         deleteButton = findViewById(R.id.residency_policy_delete);
     }
@@ -273,20 +324,120 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         findViewById(R.id.residency_policy_retry).setOnClickListener(view -> viewModel.load());
         saveButton.setOnClickListener(view -> save());
         deleteButton.setOnClickListener(view -> confirmDelete());
+
         enabledRow.setOnClickListener(view -> {
             if (isFormEditable() && view.isEnabled() && enabledSwitch.isEnabled()) {
                 enabledSwitch.toggle();
             }
         });
         enabledSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (!bindingControls && workingDraft != null) {
+                workingDraft = workingDraft.withEnabled(checked);
+            }
             updatePolicyEditorEnabledState();
             updateApplyNotice();
         });
 
-        String[] modes = getResources().getStringArray(R.array.residency_policy_modes);
-        ResidencyDropdowns.setItems(modeSelector, modes);
-        modeSelector.setOnItemClickListener((parent, view, position, id) ->
-                selectModeFromDropdown(position));
+        killOverrideRow.setOnClickListener(view -> {
+            if (isPolicyEditorEditable() && killOverrideSwitch.isEnabled()) {
+                killOverrideSwitch.toggle();
+            }
+        });
+        killOverrideSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingControls || workingDraft == null) return;
+            if (!isPolicyEditorEditable()) {
+                renderKillCard();
+                return;
+            }
+            workingDraft = workingDraft.withKillOverride(checked);
+            renderKillCard();
+            updateApplyNotice();
+        });
+
+        killSlider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(@NonNull Slider slider) {
+                draggingKillSlider = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(@NonNull Slider slider) {
+                draggingKillSlider = false;
+                if (!isPolicyEditorEditable() || workingDraft == null
+                        || !workingDraft.killOverride()) {
+                    renderKillCard();
+                    return;
+                }
+                applyKillSliderTick(Math.round(slider.getValue()));
+            }
+        });
+        killSlider.addOnChangeListener((slider, value, fromUser) -> {
+            if (!fromUser || bindingControls || workingDraft == null) return;
+            if (!isPolicyEditorEditable() || !workingDraft.killOverride()) {
+                renderKillCard();
+                return;
+            }
+            GlobalPolicyPresets.KillLevel level =
+                    GlobalPolicyPresets.KillLevel.fromSliderTick(Math.round(value));
+            KillPolicy previewPolicy = GlobalPolicyPresets.perAppKillPolicy(level);
+            renderKillHeader(level, previewPolicy, false);
+            if (!draggingKillSlider) {
+                applyKillSliderTick(Math.round(value));
+            }
+        });
+
+        freezeOverrideRow.setOnClickListener(view -> {
+            if (isPolicyEditorEditable() && freezeOverrideSwitch.isEnabled()) {
+                freezeOverrideSwitch.toggle();
+            }
+        });
+        freezeOverrideSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingControls || workingDraft == null) return;
+            if (!isPolicyEditorEditable()) {
+                renderFreezeCard();
+                return;
+            }
+            workingDraft = workingDraft.withFreezeOverride(checked);
+            renderFreezeCard();
+            updateApplyNotice();
+        });
+
+        freezeSlider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(@NonNull Slider slider) {
+                draggingFreezeSlider = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(@NonNull Slider slider) {
+                draggingFreezeSlider = false;
+                if (!isPolicyEditorEditable() || workingDraft == null
+                        || !workingDraft.freezeOverride()) {
+                    renderFreezeCard();
+                    return;
+                }
+                applyFreezeSliderTick(Math.round(slider.getValue()));
+            }
+        });
+        freezeSlider.addOnChangeListener((slider, value, fromUser) -> {
+            if (!fromUser || bindingControls || workingDraft == null) return;
+            if (!isPolicyEditorEditable() || !workingDraft.freezeOverride()) {
+                renderFreezeCard();
+                return;
+            }
+            GlobalPolicyPresets.FreezeLevel level =
+                    GlobalPolicyPresets.FreezeLevel.fromSliderTick(Math.round(value));
+            renderFreezeHeader(
+                    level,
+                    GlobalPolicyPresets.freezePolicy(level),
+                    GlobalPolicyPresets.wakePolicy(level),
+                    ResourcePolicy.followSystem(),
+                    GlobalPolicyPresets.refreezePolicy(level),
+                    false);
+            if (!draggingFreezeSlider) {
+                applyFreezeSliderTick(Math.round(value));
+            }
+        });
 
         bindSectionRow(R.id.residency_kill_section_row,
                 ResidencyPolicyEditorContract.Section.KILL);
@@ -298,6 +449,27 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
                 ResidencyPolicyEditorContract.Section.RESOURCE);
         bindSectionRow(R.id.residency_refreeze_section_row,
                 ResidencyPolicyEditorContract.Section.REFREEZE);
+    }
+
+    private void applyKillSliderTick(int tick) {
+        GlobalPolicyPresets.KillLevel level = GlobalPolicyPresets.KillLevel.fromSliderTick(tick);
+        KillPolicy policy = GlobalPolicyPresets.perAppKillPolicy(level);
+        workingDraft = workingDraft.withKillPolicy(policy).normalized();
+        renderKillCard();
+        updateApplyNotice();
+    }
+
+    private void applyFreezeSliderTick(int tick) {
+        GlobalPolicyPresets.FreezeLevel level =
+                GlobalPolicyPresets.FreezeLevel.fromSliderTick(tick);
+        workingDraft = workingDraft
+                .withFreezePolicy(GlobalPolicyPresets.freezePolicy(level))
+                .withWakePolicy(GlobalPolicyPresets.wakePolicy(level))
+                .withResourcePolicy(ResourcePolicy.followSystem())
+                .withRefreezePolicy(GlobalPolicyPresets.refreezePolicy(level))
+                .normalized();
+        renderFreezeCard();
+        updateApplyNotice();
     }
 
     private void bindSectionRow(int id, ResidencyPolicyEditorContract.Section section) {
@@ -394,7 +566,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
     private void bindLoadedState(ResidencyPolicyViewModel.State state) {
         app = state.app();
         existingRule = state.existingRule();
-        loadedDraft = state.draft();
+        loadedDraft = state.draft().normalized();
         if (!bound) {
             bound = true;
             toolbar.setTitle(app.label());
@@ -406,10 +578,11 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
             ((TextView) findViewById(R.id.residency_policy_package)).setText(packageSubtitle);
             iconLoader.bind(
                     findViewById(R.id.residency_policy_icon), app.packageName(), app.userId());
-            workingDraft = restoreDraftOrDefault(loadedDraft);
+            workingDraft = restoreDraftOrDefault(loadedDraft).normalized();
+            bindingControls = true;
             enabledSwitch.setChecked(workingDraft.enabled());
-            if (restoredDraft == null) selectedMode = loadedDraft.mode();
-            selectMode(selectedMode);
+            bindingControls = false;
+
             if (pendingSectionResultSection != null) {
                 ResidencyPolicyEditorContract.Section section = pendingSectionResultSection;
                 Intent resultData = pendingSectionResultData;
@@ -419,7 +592,8 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
                     applySectionResult(section, resultData);
                 }
             }
-            updateSectionRows();
+            renderKillCard();
+            renderFreezeCard();
             restoredDraft = null;
         }
         deleteButton.setVisibility(existingRule ? View.VISIBLE : View.GONE);
@@ -436,55 +610,229 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
     private ResidencyPolicyDraft restoreDraftOrDefault(ResidencyPolicyDraft fallback) {
         if (restoredDraft == null) return fallback;
         try {
-            return ResidencyPolicyEditorContract.decodeDraft(packageName, restoredDraft);
+            return ResidencyPolicyEditorContract.decodeDraft(packageName, userId, restoredDraft);
         } catch (IllegalArgumentException exception) {
             return fallback;
         }
     }
 
-    private void selectMode(ResidencyMode mode) {
-        selectedMode = mode;
-        String[] labels = getResources().getStringArray(R.array.residency_policy_modes);
-        modeSelector.setText(labels[mode.ordinal()], false);
-        int summary = modeSummaryResource(mode);
-        modeSummary.setText(summary);
-        modeSelector.setContentDescription(getString(
-                R.string.residency_mode_accessibility,
-                labels[mode.ordinal()],
-                getString(summary),
-                getString(R.string.residency_mode_selected)));
-        customSection.setVisibility(mode == ResidencyMode.CUSTOM ? View.VISIBLE : View.GONE);
-        updateRiskNotices(mode);
-        updateApplyNotice();
+    private void renderKillCard() {
+        if (workingDraft == null) return;
+        boolean override = workingDraft.killOverride();
+        bindingControls = true;
+        killOverrideSwitch.setChecked(override);
+        bindingControls = false;
+
+        killFollowGlobalSummary.setVisibility(override ? View.GONE : View.VISIBLE);
+        killOverrideControls.setVisibility(override ? View.VISIBLE : View.GONE);
+        updateGlobalSummaries();
+        if (!override) return;
+
+        KillPolicy policy = workingDraft.customKillPolicy();
+        GlobalPolicyPresets.KillLevel level = GlobalPolicyPresets.matchPerAppKillLevel(policy);
+        int count = GlobalPolicyPresets.countKillProtections(policy);
+        int tick = level.isFixed()
+                ? level.sliderTick()
+                : GlobalPolicyPresets.referenceKillTick(count, 8);
+        bindingControls = true;
+        killSlider.setValue(tick);
+        bindingControls = false;
+
+        renderKillHeader(level, policy, !level.isFixed());
+        setSectionSummary(R.id.residency_kill_preset_value,
+                ResidencyPolicyEditorContract.Section.KILL);
     }
 
-    private void selectModeFromDropdown(int position) {
-        ResidencyMode[] modes = ResidencyMode.values();
-        if (!isModeSelectionEditable() || position < 0 || position >= modes.length) {
-            selectMode(selectedMode);
-            return;
+    private void renderKillHeader(
+            GlobalPolicyPresets.KillLevel level,
+            KillPolicy policy,
+            boolean customVisual) {
+        int count = GlobalPolicyPresets.countKillProtections(policy);
+        killLevelTitle.setText(GlobalPolicyPresets.killLevelLabel(this, level));
+        killLevelBadge.setText(count == 0
+                ? getString(R.string.kill_level_none)
+                : getString(R.string.global_kill_count_badge, count, 8));
+
+        switch (level) {
+            case NONE:
+                killLevelSummary.setText(R.string.residency_kill_level_summary_none);
+                killLevelBadge.setBackgroundResource(R.drawable.bg_residency_badge_neutral);
+                killLevelBadge.setTextColor(getColor(R.color.chip_text));
+                break;
+            case STANDARD:
+                killLevelSummary.setText(R.string.residency_kill_level_summary_standard);
+                killLevelBadge.setBackgroundResource(R.drawable.bg_mode_balanced);
+                killLevelBadge.setTextColor(getColor(R.color.mode_balanced_text));
+                break;
+            case STRONG:
+                killLevelSummary.setText(R.string.residency_kill_level_summary_strong);
+                killLevelBadge.setBackgroundResource(R.drawable.bg_mode_low_power);
+                killLevelBadge.setTextColor(getColor(R.color.mode_low_power_text));
+                break;
+            case ALL:
+                killLevelSummary.setText(R.string.residency_kill_level_summary_all);
+                killLevelBadge.setBackgroundResource(R.drawable.bg_mode_active);
+                killLevelBadge.setTextColor(getColor(R.color.mode_active_text));
+                break;
+            case CUSTOM:
+            default:
+                killLevelSummary.setText(
+                        getString(R.string.residency_kill_level_summary_custom, count));
+                killLevelBadge.setBackgroundResource(R.drawable.bg_mode_custom);
+                killLevelBadge.setTextColor(getColor(R.color.mode_custom_text));
+                break;
         }
-        selectMode(modes[position]);
+
+        int primary = UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+        int muted = getColor(R.color.item_summary);
+        int activeTint = customVisual ? muted : primary;
+        killSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
+        killSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
     }
 
-    private static int modeSummaryResource(ResidencyMode mode) {
-        switch (mode) {
-            case SYSTEM: return R.string.residency_mode_system_summary;
-            case BALANCED: return R.string.residency_mode_balanced_summary;
-            case LOW_POWER: return R.string.residency_mode_low_power_summary;
-            case ACTIVE: return R.string.residency_mode_active_summary;
-            case CUSTOM: return R.string.residency_mode_custom_summary;
-            default: throw new AssertionError(mode);
+    private void renderFreezeCard() {
+        if (workingDraft == null) return;
+        boolean override = workingDraft.freezeOverride();
+        bindingControls = true;
+        freezeOverrideSwitch.setChecked(override);
+        bindingControls = false;
+
+        freezeFollowGlobalSummary.setVisibility(override ? View.GONE : View.VISIBLE);
+        freezeOverrideControls.setVisibility(override ? View.VISIBLE : View.GONE);
+        updateGlobalSummaries();
+        if (!override) return;
+
+        FreezePolicy freeze = workingDraft.customFreezePolicy();
+        WakePolicy wake = workingDraft.customWakePolicy();
+        ResourcePolicy resources = workingDraft.customResourcePolicy();
+        RefreezePolicy refreeze = workingDraft.customRefreezePolicy();
+        GlobalPolicyPresets.FreezeLevel level = GlobalPolicyPresets.matchFreezeComponents(
+                freeze, wake, resources, refreeze);
+        int tick = level.isFixed()
+                ? level.sliderTick()
+                : GlobalPolicyPresets.referenceFreezeTick(freeze, wake, refreeze, false);
+        bindingControls = true;
+        freezeSlider.setValue(tick);
+        bindingControls = false;
+
+        renderFreezeHeader(level, freeze, wake, resources, refreeze, !level.isFixed());
+        updateRiskNotices(level, freeze, wake, resources);
+        setSectionSummary(R.id.residency_freeze_preset_value,
+                ResidencyPolicyEditorContract.Section.FREEZE);
+        setSectionSummary(R.id.residency_wake_preset_value,
+                ResidencyPolicyEditorContract.Section.WAKE);
+        setSectionSummary(R.id.residency_resource_preset_value,
+                ResidencyPolicyEditorContract.Section.RESOURCE);
+        setSectionSummary(R.id.residency_refreeze_preset_value,
+                ResidencyPolicyEditorContract.Section.REFREEZE);
+    }
+
+    private void renderFreezeHeader(
+            GlobalPolicyPresets.FreezeLevel level,
+            FreezePolicy freeze,
+            WakePolicy wake,
+            ResourcePolicy resources,
+            RefreezePolicy refreeze,
+            boolean customVisual) {
+        freezeLevelTitle.setText(GlobalPolicyPresets.freezeLevelLabel(this, level));
+        if (level == GlobalPolicyPresets.FreezeLevel.CUSTOM) {
+            String traits = GlobalPolicyPresets.summarizeCustomFreeze(
+                    this, freeze, wake, resources, refreeze, false);
+            freezeLevelSummary.setText(getString(R.string.freeze_level_summary_custom, traits));
+        } else {
+            freezeLevelSummary.setText(freezeSummaryResource(level));
+        }
+
+        int primary = UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+        int muted = getColor(R.color.item_summary);
+        int activeTint = customVisual ? muted : primary;
+        freezeSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
+        freezeSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
+
+        switch (level) {
+            case POWER_SAVING:
+                freezeLevelBadge.setText(R.string.freeze_badge_power_saving);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_mode_low_power);
+                freezeLevelBadge.setTextColor(getColor(R.color.mode_low_power_text));
+                break;
+            case FAST_FREEZE:
+                freezeLevelBadge.setText(R.string.freeze_badge_fast);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_mode_balanced);
+                freezeLevelBadge.setTextColor(getColor(R.color.mode_balanced_text));
+                break;
+            case SYSTEM_DEFAULT:
+                freezeLevelBadge.setText(R.string.freeze_badge_system);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_residency_badge_neutral);
+                freezeLevelBadge.setTextColor(getColor(R.color.chip_text));
+                break;
+            case SCREEN_ON:
+                freezeLevelBadge.setText(R.string.freeze_badge_screen_on);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_mode_active);
+                freezeLevelBadge.setTextColor(getColor(R.color.mode_active_text));
+                break;
+            case NEVER_FREEZE:
+                freezeLevelBadge.setText(R.string.freeze_badge_never);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_diagnostics_status_warning);
+                freezeLevelBadge.setTextColor(getColor(R.color.banner_warning_text));
+                break;
+            case CUSTOM:
+            default:
+                freezeLevelBadge.setText(R.string.freeze_level_custom);
+                freezeLevelBadge.setBackgroundResource(R.drawable.bg_mode_custom);
+                freezeLevelBadge.setTextColor(getColor(R.color.mode_custom_text));
+                break;
         }
     }
 
-    private void updateRiskNotices(ResidencyMode mode) {
-        boolean active = mode == ResidencyMode.ACTIVE;
-        boolean custom = mode == ResidencyMode.CUSTOM;
-        riskNotices.setVisibility(active || custom ? View.VISIBLE : View.GONE);
-        highRiskRow.setVisibility(active || custom ? View.VISIBLE : View.GONE);
-        experimentalRiskRow.setVisibility(custom ? View.VISIBLE : View.GONE);
-        highRiskSummary.setText(active
+    private void updateGlobalSummaries() {
+        if (killFollowGlobalSummary != null) {
+            GlobalPolicyPresets.KillLevel globalKill = GlobalPolicyPresets.deriveGlobalKillLevel(
+                    this, this::isNotApplicable);
+            int enabled = GlobalPolicyPresets.countEnabled(
+                    this, FeatureCatalog.killSpecs(), this::isNotApplicable);
+            int visible = GlobalPolicyPresets.countVisible(
+                    FeatureCatalog.killSpecs(), this::isNotApplicable);
+            String globalKillText = globalKill == GlobalPolicyPresets.KillLevel.NONE
+                    ? GlobalPolicyPresets.killLevelLabel(this, globalKill)
+                    : getString(R.string.global_kill_preset_with_count,
+                            GlobalPolicyPresets.killLevelLabel(this, globalKill),
+                            enabled, visible);
+            killFollowGlobalSummary.setText(
+                    getString(R.string.residency_kill_follow_global_summary, globalKillText));
+        }
+        if (freezeFollowGlobalSummary != null) {
+            GlobalFreezeConfig globalFreeze = ModuleSettings.getGlobalFreezeConfig(this);
+            GlobalPolicyPresets.FreezeLevel globalFreezeLevel =
+                    GlobalPolicyPresets.deriveFreezeLevel(globalFreeze);
+            String globalFreezeText = GlobalPolicyPresets.freezeLevelLabel(this, globalFreezeLevel);
+            freezeFollowGlobalSummary.setText(
+                    getString(R.string.residency_freeze_follow_global_summary, globalFreezeText));
+        }
+    }
+
+    private void updateRiskNotices(
+            GlobalPolicyPresets.FreezeLevel level,
+            FreezePolicy freeze,
+            WakePolicy wake,
+            ResourcePolicy resources) {
+        boolean neverFreeze = level == GlobalPolicyPresets.FreezeLevel.NEVER_FREEZE
+                || freeze.fullExemption();
+        boolean blocksWake = wake.packet().mode() == WakeMode.BLOCK
+                || wake.alarm().mode() == WakeMode.BLOCK
+                || !wake.blockedSources().isEmpty();
+        boolean keepsResources = resources.keepNetwork() || !resources.keptResources().isEmpty();
+        boolean showHigh = neverFreeze || blocksWake || keepsResources
+                || level == GlobalPolicyPresets.FreezeLevel.CUSTOM;
+        boolean showExperimental = freeze.lcdOnExemption()
+                || freeze.customTiming()
+                || !freeze.allowFastFreeze()
+                || level == GlobalPolicyPresets.FreezeLevel.SCREEN_ON
+                || level == GlobalPolicyPresets.FreezeLevel.CUSTOM;
+
+        riskNotices.setVisibility(showHigh || showExperimental ? View.VISIBLE : View.GONE);
+        highRiskRow.setVisibility(showHigh ? View.VISIBLE : View.GONE);
+        experimentalRiskRow.setVisibility(showExperimental ? View.VISIBLE : View.GONE);
+        highRiskSummary.setText(neverFreeze
                 ? R.string.residency_risk_active_summary
                 : R.string.residency_risk_high_summary);
         experimentalRiskSummary.setText(R.string.residency_risk_experimental_summary);
@@ -494,8 +842,9 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
             ResidencyPolicyEditorContract.Section expected, Intent data) {
         try {
             workingDraft = ResidencyPolicyEditorContract.readResult(
-                    data, packageName, userId, expected);
-            updateSectionRows();
+                    data, packageName, userId, expected).normalized();
+            renderKillCard();
+            renderFreezeCard();
             updateApplyNotice();
         } catch (IllegalArgumentException exception) {
             Snackbar.make(
@@ -512,23 +861,18 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
                 this, packageName, userId, section, workingDraft));
     }
 
-    private void updateSectionRows() {
-        if (workingDraft == null) return;
-        setSectionSummary(R.id.residency_kill_preset_value,
-                ResidencyPolicyEditorContract.Section.KILL);
-        setSectionSummary(R.id.residency_freeze_preset_value,
-                ResidencyPolicyEditorContract.Section.FREEZE);
-        setSectionSummary(R.id.residency_wake_preset_value,
-                ResidencyPolicyEditorContract.Section.WAKE);
-        setSectionSummary(R.id.residency_resource_preset_value,
-                ResidencyPolicyEditorContract.Section.RESOURCE);
-        setSectionSummary(R.id.residency_refreeze_preset_value,
-                ResidencyPolicyEditorContract.Section.REFREEZE);
-    }
-
     private void setSectionSummary(int viewId, ResidencyPolicyEditorContract.Section section) {
-        String display = buildSectionSummary(section);
-        ((TextView) findViewById(viewId)).setText(display);
+        TextView valueView = findViewById(viewId);
+        boolean inactiveUnderNever = workingDraft.customFreezePolicy().fullExemption()
+                && (section == ResidencyPolicyEditorContract.Section.WAKE
+                        || section == ResidencyPolicyEditorContract.Section.REFREEZE);
+        String display = inactiveUnderNever
+                ? getString(R.string.freeze_inactive_under_never)
+                : buildSectionSummary(section);
+        valueView.setText(display);
+        valueView.setTextColor(inactiveUnderNever
+                ? getColor(R.color.item_summary)
+                : UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand));
         findViewById(sectionRowId(section)).setContentDescription(getString(
                 R.string.residency_section_row_accessibility,
                 getString(sectionTitle(section)),
@@ -541,7 +885,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         switch (section) {
             case KILL: {
                 KillPolicy p = workingDraft.customKillPolicy();
-                int count = countKillProtections(p);
+                int count = GlobalPolicyPresets.countKillProtections(p);
                 if (count == 0) return presetLabel;
                 return presetLabel + " · "
                         + getString(R.string.residency_section_summary_kill_count, count, 8);
@@ -549,7 +893,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
             case FREEZE: {
                 FreezePolicy p = workingDraft.customFreezePolicy();
                 if (p.fullExemption()) {
-                    return getString(R.string.residency_preset_never_freeze);
+                    return getString(R.string.freeze_level_never);
                 }
                 List<String> parts = new ArrayList<>();
                 int blocked = (p.allowNormalFreeze() ? 0 : 1)
@@ -567,7 +911,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
                             formatSeconds(p.mToFDelayMs())));
                 }
                 if (p.lcdOnExemption()) {
-                    parts.add(getString(R.string.residency_freeze_lcd_exemption));
+                    parts.add(getString(R.string.freeze_level_screen_on));
                 }
                 return parts.isEmpty() ? presetLabel : String.join(" · ", parts);
             }
@@ -613,15 +957,16 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         }
     }
 
-    private static int countKillProtections(KillPolicy p) {
-        return (p.protectOguardKill() ? 1 : 0)
-                + (p.protectOguardForceStop() ? 1 : 0)
-                + (p.protectAthenaPeriodic() ? 1 : 0)
-                + (p.protectFastClear() ? 1 : 0)
-                + (p.protectTournament() ? 1 : 0)
-                + (p.protectMemoryGuard() ? 1 : 0)
-                + (p.protectNirvana() ? 1 : 0)
-                + (p.protectOsensePerProcess() ? 1 : 0);
+    private static int freezeSummaryResource(GlobalPolicyPresets.FreezeLevel level) {
+        switch (level) {
+            case POWER_SAVING: return R.string.freeze_level_summary_power_saving;
+            case FAST_FREEZE: return R.string.freeze_level_summary_fast;
+            case SYSTEM_DEFAULT: return R.string.freeze_level_summary_system;
+            case SCREEN_ON: return R.string.freeze_level_summary_screen_on;
+            case NEVER_FREEZE: return R.string.freeze_level_summary_never;
+            case CUSTOM:
+            default: return R.string.freeze_level_summary_system;
+        }
     }
 
     private static int sectionRowId(ResidencyPolicyEditorContract.Section section) {
@@ -704,11 +1049,14 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         }
         applyNotice.setVisibility(View.VISIBLE);
         ResidencyPolicyDocument residency;
+        GlobalFreezeConfig globalFreeze;
         boolean localError = ModuleApplication.hasConfigSyncError();
         try {
             residency = ModuleSettings.getResidencyPolicy(this);
+            globalFreeze = ModuleSettings.getGlobalFreezeConfig(this);
         } catch (RuntimeException exception) {
             residency = ResidencyPolicyDocument.empty();
+            globalFreeze = GlobalFreezeConfig.followSystem();
             localError = true;
         }
         ResidencyPolicyDocument evaluatedDoc = residency;
@@ -728,7 +1076,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
                 residency.policyRevision(),
                 ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_MASTER_ENABLE),
                 residency.enabled(),
-                ResidencyHookRequirements.forDocument(evaluatedDoc));
+                ResidencyHookRequirements.forDocument(evaluatedDoc, globalFreeze));
         applyNotice.setText(message);
         switch (ResidencyApplyStatus.tone(message)) {
             case SUCCESS:
@@ -766,14 +1114,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
 
     private ResidencyPolicyDraft snapshotDraft() {
         ResidencyPolicyDraft source = workingDraft == null ? loadedDraft : workingDraft;
-        return new ResidencyPolicyDraft(
-                enabledSwitch.isChecked(),
-                selectedMode,
-                source.customKillPolicy(),
-                source.customFreezePolicy(),
-                source.customWakePolicy(),
-                source.customResourcePolicy(),
-                source.customRefreezePolicy());
+        return source.withEnabled(enabledSwitch.isChecked()).normalized();
     }
 
     private void confirmDelete() {
@@ -821,24 +1162,20 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         return formEditable && content != null && content.isEnabled();
     }
 
-    private boolean isModeSelectionEditable() {
-        return isPolicyEditorEditable()
-                && modeSelectorLayout.isEnabled()
-                && modeSelector.isDropdownInteractionEnabled();
-    }
-
     private boolean isPolicyEditorEditable() {
         return isFormEditable() && enabledSwitch.isChecked();
     }
 
     private void updatePolicyEditorEnabledState() {
         boolean editable = isPolicyEditorEditable();
-        if (!editable) modeSelector.dismissDropDown();
-        modeSelectorLayout.setEnabled(editable);
-        modeSelector.setEnabled(editable);
-        if (modeCard != null) modeCard.setAlpha(editable ? 1f : 0.52f);
-        customSection.setAlpha(editable ? 1f : 0.48f);
-        setEnabledRecursively(customSection, editable);
+        if (killCard != null) {
+            killCard.setAlpha(editable ? 1f : 0.52f);
+            setEnabledRecursively(killCard, editable);
+        }
+        if (freezeCard != null) {
+            freezeCard.setAlpha(editable ? 1f : 0.52f);
+            setEnabledRecursively(freezeCard, editable);
+        }
     }
 
     private static void setEnabledRecursively(View view, boolean enabled) {
@@ -848,6 +1185,10 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         for (int index = 0; index < group.getChildCount(); index++) {
             setEnabledRecursively(group.getChildAt(index), enabled);
         }
+    }
+
+    private boolean isNotApplicable(String hookTargetId) {
+        return hookStatus != null && hookStatus.isNotApplicable(hookTargetId);
     }
 
     static EnumSet<WakeSource> preserveUnmanagedWakeSources(Set<WakeSource> original) {
@@ -860,15 +1201,6 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
 
     static String formatSeconds(long milliseconds) {
         return ResidencyPolicyDetailActivity.formatSeconds(milliseconds);
-    }
-
-    private static ResidencyMode parseMode(String modeName) {
-        if (modeName == null) return ResidencyMode.BALANCED;
-        try {
-            return ResidencyMode.valueOf(modeName);
-        } catch (IllegalArgumentException ignored) {
-            return ResidencyMode.BALANCED;
-        }
     }
 
     private static ResidencyPolicyEditorContract.Section parseSection(String sectionName) {

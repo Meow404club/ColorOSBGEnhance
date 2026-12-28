@@ -67,103 +67,65 @@
                 android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Option" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <HorizontalScrollView
+            android:id="@+id/residency_filter_chips_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp">
+            android:layout_marginTop="8dp"
+            android:clipToPadding="false"
+            android:overScrollMode="ifContentScrolls"
+            android:scrollbars="none">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:id="@+id/residency_mode_filter_row"
-                    android:layout_width="match_parent"
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_filter_kill"
+                    style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="58dp"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp">
+                    android:layout_marginEnd="8dp"
+                    android:checkable="false"
+                    android:text="@string/residency_filter_chip_kill_default" />
 
-                    <TextView
-                        android:id="@+id/residency_mode_filter_label"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:labelFor="@id/residency_mode_filter"
-                        android:paddingEnd="12dp"
-                        android:text="@string/residency_filter_mode_hint"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.ColorOSBgEnhance.Dropdown"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2.5">
-
-                        <com.frostwork.bgenhance.ui.residency.CenteredDropdownTextView
-                            style="@style/Widget.ColorOSBgEnhance.DropdownValue"
-                            android:id="@+id/residency_mode_filter"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:background="@color/divider" />
-
-                <LinearLayout
-                    android:id="@+id/residency_status_filter_row"
-                    android:layout_width="match_parent"
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_filter_freeze"
+                    style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="58dp"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp">
+                    android:layout_marginEnd="8dp"
+                    android:checkable="false"
+                    android:text="@string/residency_filter_chip_freeze_default" />
 
-                    <TextView
-                        android:id="@+id/residency_status_filter_label"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:labelFor="@id/residency_status_filter"
-                        android:paddingEnd="12dp"
-                        android:text="@string/residency_filter_status_hint"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_filter_status"
+                    style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:checkable="false"
+                    android:text="@string/residency_filter_chip_status_default" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.ColorOSBgEnhance.Dropdown"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2.5">
-
-                        <com.frostwork.bgenhance.ui.residency.CenteredDropdownTextView
-                            style="@style/Widget.ColorOSBgEnhance.DropdownValue"
-                            android:id="@+id/residency_status_filter"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_filter_reset"
+                    style="@style/Widget.ColorOSBgEnhance.FilterChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="false"
+                    android:text="@string/residency_filter_chip_reset"
+                    android:visibility="gone" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </HorizontalScrollView>
     </LinearLayout>
 
     <TextView
         android:id="@+id/residency_result_count"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="10dp"
         android:layout_marginBottom="8dp"
         android:accessibilityLiveRegion="polite"
         android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SectionLabel"

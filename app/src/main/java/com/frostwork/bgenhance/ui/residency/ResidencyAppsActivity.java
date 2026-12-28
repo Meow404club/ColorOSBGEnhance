@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -16,24 +17,25 @@ import androidx.core.widget.NestedScrollView;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import com.frostwork.bgenhance.R;
 import com.frostwork.bgenhance.ModuleSettings;
+import com.frostwork.bgenhance.R;
 import com.frostwork.bgenhance.residency.config.ModuleConfigRepository;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
 import com.frostwork.bgenhance.ui.UiUtils;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Lists applications with an existing residency rule. */
+/** Lists applications with per-app custom override rules. */
 public final class ResidencyAppsActivity extends AppCompatActivity {
-    private static final String STATE_MODE_FILTER = "mode_filter";
+    private static final String STATE_KILL_FILTER = "kill_filter";
+    private static final String STATE_FREEZE_FILTER = "freeze_filter";
     private static final String STATE_STATUS_FILTER = "status_filter";
     private static final String STATE_QUERY = "query";
 
@@ -51,8 +53,10 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     private View refreshProgress;
     private TextView globalBanner;
     private TextInputEditText search;
-    private MaterialAutoCompleteTextView modeFilterView;
-    private MaterialAutoCompleteTextView statusFilterView;
+    private Chip killFilterChip;
+    private Chip freezeFilterChip;
+    private Chip statusFilterChip;
+    private Chip resetFilterChip;
     private View filters;
     private View addFab;
     private MaterialCardView listSurface;
@@ -64,7 +68,8 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     private int listSurfaceGeneration;
     private boolean listModeInitialized;
     private boolean listContentMode;
-    private int modeFilterIndex;
+    private int killFilterIndex;
+    private int freezeFilterIndex;
     private int statusFilterIndex;
     private String query = "";
     private boolean unifiedScroll;
@@ -74,8 +79,10 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) {
-            modeFilterIndex = clamp(savedInstanceState.getInt(STATE_MODE_FILTER, 0),
-                    ResidencyAppFilter.ModeFilter.values().length);
+            killFilterIndex = clamp(savedInstanceState.getInt(STATE_KILL_FILTER, 0),
+                    ResidencyAppFilter.KillFilter.values().length);
+            freezeFilterIndex = clamp(savedInstanceState.getInt(STATE_FREEZE_FILTER, 0),
+                    ResidencyAppFilter.FreezeFilter.values().length);
             statusFilterIndex = clamp(savedInstanceState.getInt(STATE_STATUS_FILTER, 0), 3);
             query = savedInstanceState.getString(STATE_QUERY, "");
         }
@@ -87,7 +94,8 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
         viewModel.setListener(this::render);
         bindInteractions();
         viewModel.setQuery(query);
-        viewModel.setModeFilter(ResidencyAppFilter.ModeFilter.values()[modeFilterIndex]);
+        viewModel.setKillFilter(ResidencyAppFilter.KillFilter.values()[killFilterIndex]);
+        viewModel.setFreezeFilter(ResidencyAppFilter.FreezeFilter.values()[freezeFilterIndex]);
         viewModel.setStatusFilter(statusFilter(statusFilterIndex));
     }
 
@@ -107,16 +115,18 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
         if (unifiedScroll && headerAdapter != null) {
             query = headerAdapter.query();
-            modeFilterIndex = headerAdapter.modeFilterIndex();
+            killFilterIndex = headerAdapter.killFilterIndex();
+            freezeFilterIndex = headerAdapter.freezeFilterIndex();
             statusFilterIndex = headerAdapter.statusFilterIndex();
         } else if (search != null && search.getText() != null) {
             query = search.getText().toString();
         }
         outState.putString(STATE_QUERY, query);
-        outState.putInt(STATE_MODE_FILTER, modeFilterIndex);
+        outState.putInt(STATE_KILL_FILTER, killFilterIndex);
+        outState.putInt(STATE_FREEZE_FILTER, freezeFilterIndex);
         outState.putInt(STATE_STATUS_FILTER, statusFilterIndex);
         super.onSaveInstanceState(outState);
     }
@@ -140,21 +150,10 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
 
         globalBanner = findViewById(R.id.residency_global_banner);
         search = findViewById(R.id.residency_search);
-        modeFilterView = findViewById(R.id.residency_mode_filter);
-        statusFilterView = findViewById(R.id.residency_status_filter);
-        float fontScale = getResources().getConfiguration().fontScale;
-        ResidencyFilterRows.stackForLargeText(
-                findViewById(android.R.id.content),
-                fontScale,
-                R.id.residency_mode_filter_row,
-                R.id.residency_mode_filter_label,
-                R.id.residency_mode_filter);
-        ResidencyFilterRows.stackForLargeText(
-                findViewById(android.R.id.content),
-                fontScale,
-                R.id.residency_status_filter_row,
-                R.id.residency_status_filter_label,
-                R.id.residency_status_filter);
+        killFilterChip = findViewById(R.id.chip_filter_kill);
+        freezeFilterChip = findViewById(R.id.chip_filter_freeze);
+        statusFilterChip = findViewById(R.id.chip_filter_status);
+        resetFilterChip = findViewById(R.id.chip_filter_reset);
         filters = findViewById(R.id.residency_filters);
         listSurface = findViewById(R.id.residency_list_surface);
         resultCount = findViewById(R.id.residency_result_count);
@@ -186,7 +185,8 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     private void bindUnifiedList() {
         headerAdapter = new ResidencyManagedHeaderAdapter(
                 query,
-                modeFilterIndex,
+                killFilterIndex,
+                freezeFilterIndex,
                 statusFilterIndex,
                 new ResidencyManagedHeaderAdapter.Listener() {
                     @Override
@@ -196,9 +196,16 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
                     }
 
                     @Override
-                    public void onModeFilterChanged(int position) {
-                        modeFilterIndex = position;
-                        viewModel.setModeFilter(ResidencyAppFilter.ModeFilter.values()[position]);
+                    public void onKillFilterChanged(int position) {
+                        killFilterIndex = position;
+                        viewModel.setKillFilter(ResidencyAppFilter.KillFilter.values()[position]);
+                    }
+
+                    @Override
+                    public void onFreezeFilterChanged(int position) {
+                        freezeFilterIndex = position;
+                        viewModel.setFreezeFilter(
+                                ResidencyAppFilter.FreezeFilter.values()[position]);
                     }
 
                     @Override
@@ -237,14 +244,14 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
 
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
-            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     UiUtils.hideKeyboard(recyclerView);
                 }
             }
 
             @Override
-            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 if (dy > 0 && currentState != null && currentState.hasMore()
                         && !recyclerView.canScrollVertically(1)) {
                     viewModel.loadNextPage();
@@ -280,27 +287,70 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
             @Override public void onTextChanged(
                     CharSequence text, int start, int before, int count) {
                 query = text == null ? "" : text.toString();
+                renderSplitFilterChips();
                 viewModel.setQuery(query);
             }
 
             @Override public void afterTextChanged(Editable editable) {}
         });
 
-        String[] modes = getResources().getStringArray(R.array.residency_mode_filters);
-        ResidencyDropdowns.setItems(modeFilterView, modes);
-        modeFilterView.setText(modes[modeFilterIndex], false);
-        modeFilterView.setOnItemClickListener((parent, view, position, id) -> {
-            modeFilterIndex = position;
-            viewModel.setModeFilter(ResidencyAppFilter.ModeFilter.values()[position]);
-        });
+        String[] killOptions = getResources().getStringArray(R.array.residency_kill_filter_options);
+        String[] freezeOptions = getResources().getStringArray(
+                R.array.residency_freeze_filter_options);
+        String[] statusOptions = getResources().getStringArray(
+                R.array.residency_status_filter_options);
 
-        String[] statuses = getResources().getStringArray(R.array.residency_status_filters);
-        ResidencyDropdowns.setItems(statusFilterView, statuses);
-        statusFilterView.setText(statuses[statusFilterIndex], false);
-        statusFilterView.setOnItemClickListener((parent, view, position, id) -> {
-            statusFilterIndex = position;
-            viewModel.setStatusFilter(statusFilter(position));
-        });
+        killFilterChip.setOnClickListener(v -> ResidencyFilterChips.showMenu(
+                killFilterChip, killOptions, killFilterIndex, index -> {
+                    killFilterIndex = index;
+                    renderSplitFilterChips();
+                    viewModel.setKillFilter(ResidencyAppFilter.KillFilter.values()[index]);
+                }));
+        freezeFilterChip.setOnClickListener(v -> ResidencyFilterChips.showMenu(
+                freezeFilterChip, freezeOptions, freezeFilterIndex, index -> {
+                    freezeFilterIndex = index;
+                    renderSplitFilterChips();
+                    viewModel.setFreezeFilter(ResidencyAppFilter.FreezeFilter.values()[index]);
+                }));
+        statusFilterChip.setOnClickListener(v -> ResidencyFilterChips.showMenu(
+                statusFilterChip, statusOptions, statusFilterIndex, index -> {
+                    statusFilterIndex = index;
+                    renderSplitFilterChips();
+                    viewModel.setStatusFilter(statusFilter(index));
+                }));
+        resetFilterChip.setOnClickListener(v -> clearFilters());
+        renderSplitFilterChips();
+    }
+
+    private void renderSplitFilterChips() {
+        if (killFilterChip == null) return;
+        String[] killOptions = getResources().getStringArray(R.array.residency_kill_filter_options);
+        String[] freezeOptions = getResources().getStringArray(
+                R.array.residency_freeze_filter_options);
+        String[] statusOptions = getResources().getStringArray(
+                R.array.residency_status_filter_options);
+        ResidencyFilterChips.styleChip(
+                killFilterChip,
+                killFilterIndex == 0
+                        ? getString(R.string.residency_filter_chip_kill_default)
+                        : getString(R.string.residency_filter_chip_kill_active,
+                                killOptions[killFilterIndex]),
+                killFilterIndex != 0);
+        ResidencyFilterChips.styleChip(
+                freezeFilterChip,
+                freezeFilterIndex == 0
+                        ? getString(R.string.residency_filter_chip_freeze_default)
+                        : getString(R.string.residency_filter_chip_freeze_active,
+                                freezeOptions[freezeFilterIndex]),
+                freezeFilterIndex != 0);
+        ResidencyFilterChips.styleChip(
+                statusFilterChip,
+                statusFilterIndex == 0
+                        ? getString(R.string.residency_filter_chip_status_default)
+                        : getString(R.string.residency_filter_chip_status_active,
+                                statusOptions[statusFilterIndex]),
+                statusFilterIndex != 0);
+        resetFilterChip.setVisibility(hasActiveFilters() ? View.VISIBLE : View.GONE);
     }
 
     private void updateGlobalBanner() {
@@ -409,6 +459,8 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
                 policy.userId(),
                 nextEnabled,
                 policy.mode(),
+                policy.killOverride(),
+                policy.freezeOverride(),
                 policy.killPolicy(),
                 policy.freezePolicy(),
                 policy.wakePolicy(),
@@ -559,7 +611,7 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     void applyListSurfaceMode(boolean content, boolean bounded) {
         if (unifiedScroll) return;
         if (!list.isNestedScrollingEnabled()) {
-            applyWholePageListSurfaceMode(content);
+            applyWholePageListSurfaceMode();
             return;
         }
         ViewGroup.LayoutParams surfaceParams = listSurface.getLayoutParams();
@@ -594,7 +646,7 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
                         : listBottomPadding);
     }
 
-    private void applyWholePageListSurfaceMode(boolean content) {
+    private void applyWholePageListSurfaceMode() {
         ViewGroup.LayoutParams surfaceParams = listSurface.getLayoutParams();
         if (surfaceParams instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams linearParams = (LinearLayout.LayoutParams) surfaceParams;
@@ -639,7 +691,8 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
     private boolean hasActiveFilters() {
         if (unifiedScroll) return headerAdapter != null && headerAdapter.hasActiveFilters();
         return !query.isEmpty()
-                || modeFilterIndex != 0
+                || killFilterIndex != 0
+                || freezeFilterIndex != 0
                 || statusFilterIndex != 0;
     }
 
@@ -650,13 +703,12 @@ public final class ResidencyAppsActivity extends AppCompatActivity {
         }
         search.setText("");
         query = "";
-        modeFilterIndex = 0;
+        killFilterIndex = 0;
+        freezeFilterIndex = 0;
         statusFilterIndex = 0;
-        String[] modes = getResources().getStringArray(R.array.residency_mode_filters);
-        String[] statuses = getResources().getStringArray(R.array.residency_status_filters);
-        modeFilterView.setText(modes[0], false);
-        statusFilterView.setText(statuses[0], false);
-        viewModel.setModeFilter(ResidencyAppFilter.ModeFilter.ALL);
+        renderSplitFilterChips();
+        viewModel.setKillFilter(ResidencyAppFilter.KillFilter.ANY);
+        viewModel.setFreezeFilter(ResidencyAppFilter.FreezeFilter.ANY);
         viewModel.setStatusFilter(ResidencyAppFilter.StatusFilter.ALL);
     }
 

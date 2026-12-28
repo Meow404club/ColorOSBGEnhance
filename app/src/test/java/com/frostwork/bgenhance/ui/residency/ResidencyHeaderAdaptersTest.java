@@ -30,7 +30,7 @@ public final class ResidencyHeaderAdaptersTest {
     @Test
     public void managedCountPayloadPreservesSearchCompositionAndSelection() {
         ResidencyManagedHeaderAdapter adapter = new ResidencyManagedHeaderAdapter(
-                "中文搜索", 0, 0, new ManagedListener());
+                "中文搜索", 0, 0, 0, new ManagedListener());
         adapter.setPresentation(true, null);
         ResidencyManagedHeaderAdapter.HeaderViewHolder holder =
                 adapter.onCreateViewHolder(parent(), 0);
@@ -63,7 +63,7 @@ public final class ResidencyHeaderAdaptersTest {
     @Test
     public void managedFilterVisibilityChangeStillRequestsFullBind() {
         ResidencyManagedHeaderAdapter adapter = new ResidencyManagedHeaderAdapter(
-                "", 0, 0, new ManagedListener());
+                "", 0, 0, 0, new ManagedListener());
         ChangeObserver observer = new ChangeObserver();
         adapter.registerAdapterDataObserver(observer);
         try {
@@ -113,7 +113,7 @@ public final class ResidencyHeaderAdaptersTest {
     @Test
     public void managedGlobalBannerPayloadPreservesSearchComposition() {
         ResidencyManagedHeaderAdapter adapter = new ResidencyManagedHeaderAdapter(
-                "中文搜索", 0, 0, new ManagedListener());
+                "中文搜索", 0, 0, 0, new ManagedListener());
         adapter.setPresentation(true, null);
         ResidencyManagedHeaderAdapter.HeaderViewHolder holder =
                 adapter.onCreateViewHolder(parent(), 0);
@@ -230,7 +230,10 @@ public final class ResidencyHeaderAdaptersTest {
         public void onQueryChanged(String query) {}
 
         @Override
-        public void onModeFilterChanged(int position) {}
+        public void onKillFilterChanged(int position) {}
+
+        @Override
+        public void onFreezeFilterChanged(int position) {}
 
         @Override
         public void onStatusFilterChanged(int position) {}

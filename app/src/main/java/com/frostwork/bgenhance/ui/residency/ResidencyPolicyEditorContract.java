@@ -194,6 +194,8 @@ public final class ResidencyPolicyEditorContract {
                 userId,
                 checkedDraft.enabled(),
                 ResidencyMode.CUSTOM,
+                checkedDraft.killOverride(),
+                checkedDraft.freezeOverride(),
                 checkedDraft.customKillPolicy(),
                 checkedDraft.customFreezePolicy(),
                 checkedDraft.customWakePolicy(),

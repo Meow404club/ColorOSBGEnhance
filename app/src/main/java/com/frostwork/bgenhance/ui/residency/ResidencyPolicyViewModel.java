@@ -5,9 +5,13 @@ import android.os.Handler;
 import android.os.Looper;
 import com.frostwork.bgenhance.residency.model.AppInstanceKey;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
+import com.frostwork.bgenhance.residency.model.FreezePolicy;
+import com.frostwork.bgenhance.residency.model.KillPolicy;
+import com.frostwork.bgenhance.residency.model.RefreezePolicy;
 import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
-import com.frostwork.bgenhance.residency.model.ResidencyPresets;
+import com.frostwork.bgenhance.residency.model.ResourcePolicy;
+import com.frostwork.bgenhance.residency.model.WakePolicy;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -96,8 +100,18 @@ public final class ResidencyPolicyViewModel implements AutoCloseable {
                 AppResidencyPolicy policy = ResidencyRuleMutation.find(document, key);
                 boolean existing = policy != null;
                 if (policy == null) {
-                    ResidencyMode defaultMode = document.defaultNewRuleMode();
-                    policy = ResidencyPresets.create(packageName, userId, defaultMode);
+                    policy = new AppResidencyPolicy(
+                            packageName,
+                            userId,
+                            true,
+                            ResidencyMode.CUSTOM,
+                            true,
+                            false,
+                            KillPolicy.all(),
+                            FreezePolicy.followSystem(),
+                            WakePolicy.allowAll(),
+                            ResourcePolicy.followSystem(),
+                            RefreezePolicy.followSystem());
                 }
                 State state = new State(
                         Status.READY, app, ResidencyPolicyDraft.from(policy), existing, null);
