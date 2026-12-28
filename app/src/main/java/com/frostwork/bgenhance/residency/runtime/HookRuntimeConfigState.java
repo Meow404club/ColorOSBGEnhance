@@ -38,6 +38,7 @@ public final class HookRuntimeConfigState {
                 value.global().masterEnabled(),
                 value.global().dryRun(),
                 value.global().legacyFeatures(),
+                value.global().globalFreeze(),
                 value.residency());
         return new HookRuntimeConfigState(
                 true,

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.config.ModuleConfigRepository;
 import com.frostwork.bgenhance.residency.config.RuntimeConfigDocument;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
@@ -20,6 +21,7 @@ public final class ModuleSettings {
     public static final String KEY_CONFIG_REVISION = "internal.config_revision";
     public static final String KEY_CONFIG_UPDATED_AT = "internal.config_updated_at";
     public static final String KEY_RESIDENCY_POLICY_JSON = "residency.policy_json";
+    public static final String KEY_GLOBAL_FREEZE_JSON = "global.freeze_json";
     public static final String KEY_RUNTIME_CONFIG_JSON = "runtime.config_json";
 
     public static final String KEY_MASTER_ENABLE = "master_enable";
@@ -48,8 +50,10 @@ public final class ModuleSettings {
     public static final String KEY_SUPER_FREEZE = "block_super_freeze";
     public static final String KEY_ANDROID_FREEZE = "block_android_freeze";
 
+    public static final String PRESET_NONE = "none";
     public static final String PRESET_BALANCED = "balanced";
     public static final String PRESET_STRONG = "strong";
+    public static final String PRESET_ALL = "all";
     public static final String PRESET_CUSTOM = "custom";
 
     private static final Map<String, Boolean> DEFAULTS;
@@ -134,6 +138,17 @@ public final class ModuleSettings {
             Context context, ResidencyPolicyDocument policy) {
         if (context == null || policy == null) return false;
         return ModuleConfigRepository.writeResidencyPolicy(context, policy);
+    }
+
+    public static synchronized GlobalFreezeConfig getGlobalFreezeConfig(Context context) {
+        if (context == null) return GlobalFreezeConfig.followSystem();
+        return ModuleConfigRepository.readGlobalFreezeConfig(context);
+    }
+
+    public static synchronized boolean setGlobalFreezeConfig(
+            Context context, GlobalFreezeConfig config) {
+        if (context == null || config == null) return false;
+        return ModuleConfigRepository.writeGlobalFreezeConfig(context, config);
     }
 
     public static synchronized boolean setBoolean(Context context, String key, boolean value) {

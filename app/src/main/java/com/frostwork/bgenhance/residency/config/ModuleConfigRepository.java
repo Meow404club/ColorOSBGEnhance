@@ -87,6 +87,86 @@ public final class ModuleConfigRepository {
         return POLICY_CODEC.decode(encoded);
     }
 
+    public static GlobalFreezeConfig readGlobalFreezeConfig(Context context) {
+        synchronized (ModuleSettings.class) {
+            return readGlobalFreezeConfigLocked(context);
+        }
+    }
+
+    private static GlobalFreezeConfig readGlobalFreezeConfigLocked(Context context) {
+        Objects.requireNonNull(context, "context");
+        return readGlobalFreezeConfigLocked(ModuleSettings.prefs(context));
+    }
+
+    private static GlobalFreezeConfig readGlobalFreezeConfigLocked(SharedPreferences preferences) {
+        String encoded = preferences.getString(ModuleSettings.KEY_GLOBAL_FREEZE_JSON, null);
+        if (encoded != null && !encoded.isEmpty()) {
+            try {
+                return RUNTIME_CODEC.decodeGlobalFreeze(encoded);
+            } catch (RuntimeException ignored) {
+                // Fall back to legacy freeze booleans if stored JSON is corrupted.
+            }
+        }
+        boolean hans = preferences.getBoolean(
+                ModuleSettings.KEY_HANS,
+                ModuleSettings.defaultFor(ModuleSettings.KEY_HANS));
+        boolean superFreeze = preferences.getBoolean(
+                ModuleSettings.KEY_SUPER_FREEZE,
+                ModuleSettings.defaultFor(ModuleSettings.KEY_SUPER_FREEZE));
+        boolean androidFreeze = preferences.getBoolean(
+                ModuleSettings.KEY_ANDROID_FREEZE,
+                ModuleSettings.defaultFor(ModuleSettings.KEY_ANDROID_FREEZE));
+        return GlobalFreezeConfig.fromLegacyFlags(hans, superFreeze, androidFreeze);
+    }
+
+    public static boolean writeGlobalFreezeConfig(Context context, GlobalFreezeConfig config) {
+        synchronized (ModuleSettings.class) {
+            return writeGlobalFreezeConfigLocked(context, config);
+        }
+    }
+
+    private static boolean writeGlobalFreezeConfigLocked(
+            Context context, GlobalFreezeConfig candidate) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(candidate, "candidate");
+        SharedPreferences preferences = ModuleSettings.prefs(context);
+        GlobalFreezeConfig current = readGlobalFreezeConfigLocked(preferences);
+        String encoded = RUNTIME_CODEC.encodeGlobalFreeze(candidate);
+        boolean legacyMatches = preferences.contains(ModuleSettings.KEY_GLOBAL_FREEZE_JSON)
+                && current.equals(candidate)
+                && preferences.getBoolean(
+                        ModuleSettings.KEY_HANS,
+                        ModuleSettings.defaultFor(ModuleSettings.KEY_HANS))
+                        == candidate.blocksHansFreeze()
+                && preferences.getBoolean(
+                        ModuleSettings.KEY_SUPER_FREEZE,
+                        ModuleSettings.defaultFor(ModuleSettings.KEY_SUPER_FREEZE))
+                        == candidate.blocksSuperFreeze()
+                && preferences.getBoolean(
+                        ModuleSettings.KEY_ANDROID_FREEZE,
+                        ModuleSettings.defaultFor(ModuleSettings.KEY_ANDROID_FREEZE))
+                        == candidate.blocksAndroidFreeze();
+        if (legacyMatches) return true;
+
+        int nextRevision = nextConfigRevision(
+                preferences.getInt(ModuleSettings.KEY_CONFIG_REVISION, 1));
+        long updatedAt = Math.max(0L, System.currentTimeMillis());
+        ResidencyPolicyDocument residency = readResidencyPolicyLocked(context);
+        // Validate the complete outer runtime envelope before committing local storage.
+        RUNTIME_CODEC.encode(buildRuntimeConfig(
+                preferences, nextRevision, updatedAt, residency, candidate));
+        boolean saved = preferences.edit()
+                .putString(ModuleSettings.KEY_GLOBAL_FREEZE_JSON, encoded)
+                .putBoolean(ModuleSettings.KEY_HANS, candidate.blocksHansFreeze())
+                .putBoolean(ModuleSettings.KEY_SUPER_FREEZE, candidate.blocksSuperFreeze())
+                .putBoolean(ModuleSettings.KEY_ANDROID_FREEZE, candidate.blocksAndroidFreeze())
+                .putInt(ModuleSettings.KEY_CONFIG_REVISION, nextRevision)
+                .putLong(ModuleSettings.KEY_CONFIG_UPDATED_AT, updatedAt)
+                .commit();
+        if (saved) ModuleSettings.notifyConfigChanged(context);
+        return saved;
+    }
+
     public static RuntimeConfigDocument readRuntimeConfig(Context context) {
         synchronized (ModuleSettings.class) {
             return readRuntimeConfigLocked(context);
@@ -110,6 +190,20 @@ public final class ModuleConfigRepository {
             long revision,
             long updatedAtEpochMs,
             ResidencyPolicyDocument residency) {
+        return buildRuntimeConfig(
+                preferences,
+                revision,
+                updatedAtEpochMs,
+                residency,
+                readGlobalFreezeConfigLocked(preferences));
+    }
+
+    private static RuntimeConfigDocument buildRuntimeConfig(
+            SharedPreferences preferences,
+            long revision,
+            long updatedAtEpochMs,
+            ResidencyPolicyDocument residency,
+            GlobalFreezeConfig globalFreeze) {
         Map<String, Boolean> featureFlags = new LinkedHashMap<>();
         for (Map.Entry<String, Boolean> entry : ModuleSettings.defaults().entrySet()) {
             String key = entry.getKey();
@@ -120,6 +214,9 @@ public final class ModuleConfigRepository {
             }
             featureFlags.put(key, preferences.getBoolean(key, entry.getValue()));
         }
+        featureFlags.put(ModuleSettings.KEY_HANS, globalFreeze.blocksHansFreeze());
+        featureFlags.put(ModuleSettings.KEY_SUPER_FREEZE, globalFreeze.blocksSuperFreeze());
+        featureFlags.put(ModuleSettings.KEY_ANDROID_FREEZE, globalFreeze.blocksAndroidFreeze());
         String activePreset = preferences.getString(
                 ModuleSettings.KEY_ACTIVE_PRESET,
                 ModuleSettings.PRESET_BALANCED);
@@ -137,7 +234,8 @@ public final class ModuleConfigRepository {
                         ModuleSettings.KEY_VERBOSE_LOG,
                         ModuleSettings.defaultFor(ModuleSettings.KEY_VERBOSE_LOG)),
                 activePreset,
-                featureFlags);
+                featureFlags,
+                globalFreeze);
         return new RuntimeConfigDocument(
                 RuntimeConfigDocument.DOCUMENT_TYPE,
                 RuntimeConfigDocument.CURRENT_SCHEMA_VERSION,

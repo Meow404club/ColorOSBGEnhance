@@ -1,6 +1,7 @@
 package com.frostwork.bgenhance.residency.runtime;
 
 import com.frostwork.bgenhance.HookTargetIds;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
 import com.frostwork.bgenhance.residency.model.FreezePolicy;
 import com.frostwork.bgenhance.residency.model.KillPolicy;
@@ -20,13 +21,42 @@ public final class ResidencyHookRequirements {
     private ResidencyHookRequirements() {}
 
     public static Set<String> forDocument(ResidencyPolicyDocument document) {
-        if (document == null || !document.enabled()) return Collections.emptySet();
+        return forDocument(document, GlobalFreezeConfig.followSystem());
+    }
+
+    public static Set<String> forDocument(
+            ResidencyPolicyDocument document, GlobalFreezeConfig globalFreeze) {
         LinkedHashSet<String> targets = new LinkedHashSet<>();
-        for (AppResidencyPolicy policy : document.rules()) {
-            addPolicy(targets, policy);
+        if (document != null && document.enabled()) {
+            for (AppResidencyPolicy policy : document.rules()) {
+                addPolicy(targets, policy);
+            }
+        }
+        if (globalFreeze != null && globalFreeze.isActive()) {
+            addGlobalFreezeTargets(targets, globalFreeze);
         }
         if (targets.isEmpty()) return Collections.emptySet();
         return Collections.unmodifiableSet(targets);
+    }
+
+    public static Set<String> forGlobalFreeze(GlobalFreezeConfig globalFreeze) {
+        if (globalFreeze == null || !globalFreeze.isActive()) return Collections.emptySet();
+        LinkedHashSet<String> targets = new LinkedHashSet<>();
+        addGlobalFreezeTargets(targets, globalFreeze);
+        return targets.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(targets);
+    }
+
+    private static void addGlobalFreezeTargets(
+            Set<String> targets, GlobalFreezeConfig config) {
+        addFreezeTargets(targets, config.freezePolicy());
+        addWakeTargets(targets, config.freezePolicy(), config.wakePolicy());
+        if (config.blocksAndroidFreeze()) {
+            targets.add(HookTargetIds.ANDROID_FREEZE);
+        }
+        if (config.freezePolicy().fullExemption()
+                || config.refreezePolicy().mode() != RefreezeMode.SYSTEM) {
+            targets.add(HookTargetIds.HANS_M_TO_F_TIMING);
+        }
     }
 
     static Set<String> forPolicy(AppResidencyPolicy policy) {
@@ -38,13 +68,17 @@ public final class ResidencyHookRequirements {
 
     private static void addPolicy(Set<String> targets, AppResidencyPolicy policy) {
         if (policy == null || !policy.enabled() || policy.mode() == ResidencyMode.SYSTEM) return;
-        addKillTargets(targets, policy.killPolicy());
-        addFreezeTargets(targets, policy.freezePolicy());
-        addWakeTargets(targets, policy.freezePolicy(), policy.wakePolicy());
-        addResourceTargets(targets, policy.resourcePolicy());
-        if (policy.freezePolicy().fullExemption()
-                || policy.refreezePolicy().mode() != RefreezeMode.SYSTEM) {
-            targets.add(HookTargetIds.HANS_M_TO_F_TIMING);
+        if (policy.killOverride()) {
+            addKillTargets(targets, policy.killPolicy());
+        }
+        if (policy.freezeOverride()) {
+            addFreezeTargets(targets, policy.freezePolicy());
+            addWakeTargets(targets, policy.freezePolicy(), policy.wakePolicy());
+            addResourceTargets(targets, policy.resourcePolicy());
+            if (policy.freezePolicy().fullExemption()
+                    || policy.refreezePolicy().mode() != RefreezeMode.SYSTEM) {
+                targets.add(HookTargetIds.HANS_M_TO_F_TIMING);
+            }
         }
     }
 

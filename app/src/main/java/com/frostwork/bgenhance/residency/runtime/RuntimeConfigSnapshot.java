@@ -1,5 +1,6 @@
 package com.frostwork.bgenhance.residency.runtime;
 
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.AppInstanceKey;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
@@ -19,6 +20,7 @@ public final class RuntimeConfigSnapshot {
     private final boolean residencyEnabled;
     private final boolean dryRun;
     private final Map<String, Boolean> featureFlags;
+    private final GlobalFreezeConfig globalFreeze;
     private final long policyRevision;
     private final Map<AppInstanceKey, AppResidencyPolicy> policiesByInstance;
 
@@ -29,6 +31,7 @@ public final class RuntimeConfigSnapshot {
             boolean residencyEnabled,
             boolean dryRun,
             Map<String, Boolean> featureFlags,
+            GlobalFreezeConfig globalFreeze,
             long policyRevision,
             Map<AppInstanceKey, AppResidencyPolicy> policiesByInstance) {
         if (configRevision < 0L) throw new IllegalArgumentException("configRevision < 0");
@@ -39,6 +42,7 @@ public final class RuntimeConfigSnapshot {
         this.residencyEnabled = residencyEnabled;
         this.dryRun = dryRun;
         this.featureFlags = immutableFeatureMap(featureFlags);
+        this.globalFreeze = Objects.requireNonNull(globalFreeze, "globalFreeze");
         this.policyRevision = policyRevision;
         this.policiesByInstance = policiesByInstance;
     }
@@ -62,6 +66,22 @@ public final class RuntimeConfigSnapshot {
             boolean dryRun,
             Map<String, Boolean> featureFlags,
             ResidencyPolicyDocument document) {
+        return available(
+                configRevision,
+                masterEnabled,
+                dryRun,
+                featureFlags,
+                GlobalFreezeConfig.followSystem(),
+                document);
+    }
+
+    public static RuntimeConfigSnapshot available(
+            long configRevision,
+            boolean masterEnabled,
+            boolean dryRun,
+            Map<String, Boolean> featureFlags,
+            GlobalFreezeConfig globalFreeze,
+            ResidencyPolicyDocument document) {
         Objects.requireNonNull(document, "document");
         return new RuntimeConfigSnapshot(
                 true,
@@ -70,6 +90,7 @@ public final class RuntimeConfigSnapshot {
                 document.enabled(),
                 dryRun,
                 featureFlags,
+                globalFreeze,
                 document.policyRevision(),
                 indexPolicies(document.rules()));
     }
@@ -104,6 +125,26 @@ public final class RuntimeConfigSnapshot {
             Map<String, Boolean> featureFlags,
             long policyRevision,
             Map<String, AppResidencyPolicy> policiesByEncodedInstance) {
+        return available(
+                configRevision,
+                masterEnabled,
+                residencyEnabled,
+                dryRun,
+                featureFlags,
+                GlobalFreezeConfig.followSystem(),
+                policyRevision,
+                policiesByEncodedInstance);
+    }
+
+    public static RuntimeConfigSnapshot available(
+            long configRevision,
+            boolean masterEnabled,
+            boolean residencyEnabled,
+            boolean dryRun,
+            Map<String, Boolean> featureFlags,
+            GlobalFreezeConfig globalFreeze,
+            long policyRevision,
+            Map<String, AppResidencyPolicy> policiesByEncodedInstance) {
         return new RuntimeConfigSnapshot(
                 true,
                 configRevision,
@@ -111,6 +152,7 @@ public final class RuntimeConfigSnapshot {
                 residencyEnabled,
                 dryRun,
                 featureFlags,
+                globalFreeze,
                 policyRevision,
                 indexEncodedPolicies(policiesByEncodedInstance));
     }
@@ -123,6 +165,7 @@ public final class RuntimeConfigSnapshot {
                 false,
                 false,
                 Collections.emptyMap(),
+                GlobalFreezeConfig.followSystem(),
                 0L,
                 indexPolicies(Collections.emptyList()));
     }
@@ -181,6 +224,8 @@ public final class RuntimeConfigSnapshot {
         Boolean configured = featureFlags.get(key);
         return configured != null ? configured : defaultValue;
     }
+    public GlobalFreezeConfig globalFreeze() { return globalFreeze; }
+    public boolean hasGlobalFreezePolicy() { return globalFreeze.isActive(); }
     public long policyRevision() { return policyRevision; }
 
     /** Every configured package/user rule. Clone-only rules stay visible. */

@@ -12,6 +12,7 @@ import com.frostwork.bgenhance.residency.decision.WakeContext;
 import com.frostwork.bgenhance.residency.decision.WakeDecision;
 import java.util.Collections;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -152,7 +153,8 @@ public final class ResidencyRuntimeController {
         ResidencyIdentityIndex currentIndex = current.identityIndex();
         if (!currentIndex.isInvalidated()
                 && currentIndex.policyRevision() == next.policyRevision()
-                && current.snapshot().policiesByInstance().equals(next.policiesByInstance())) {
+                && current.snapshot().policiesByInstance().equals(next.policiesByInstance())
+                && (!next.hasGlobalFreezePolicy() || currentIndex.hasGlobalFreezeEligibility())) {
             publish(next, currentIndex, ResidencyRuntimeState.Status.READY, token, "");
             return;
         }
@@ -206,7 +208,7 @@ public final class ResidencyRuntimeController {
     }
 
     private void rebuild(RuntimeConfigSnapshot snapshot, long token) {
-        if (snapshot.policiesByInstance().isEmpty()) {
+        if (snapshot.policiesByInstance().isEmpty() && !snapshot.hasGlobalFreezePolicy()) {
             ResidencyIdentityIndex empty = ResidencyIdentityIndex.build(
                     snapshot, Collections.emptyMap());
             cancelIdentityRetry(true);
@@ -257,6 +259,12 @@ public final class ResidencyRuntimeController {
                 public Set<String> findPackagesForUid(int uid) {
                     throwIfStale(token);
                     return source.findPackagesForUid(uid);
+                }
+
+                @Override
+                public Optional<Set<Integer>> findGlobalFreezeEligibleAppIds() {
+                    throwIfStale(token);
+                    return source.findGlobalFreezeEligibleAppIds();
                 }
             };
             ResidencyIdentityIndex index = new ResidencyIdentityIndexBuilder(

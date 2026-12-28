@@ -128,6 +128,8 @@ public final class ResidencyPolicyCodec {
         json.append(rule.enabled()).append(',');
         appendName(json, "mode");
         appendQuoted(json, rule.mode().name());
+        appendBooleanField(json, "killOverride", rule.killOverride(), true);
+        appendBooleanField(json, "freezeOverride", rule.freezeOverride(), true);
         writeKillPolicy(json, rule.killPolicy());
         writeFreezePolicy(json, rule.freezePolicy());
         writeWakePolicy(json, rule.wakePolicy());
@@ -157,6 +159,10 @@ public final class ResidencyPolicyCodec {
     private static void writeFreezePolicy(StringBuilder json, FreezePolicy policy) {
         json.append(',');
         appendName(json, "freezePolicy");
+        writeFreezePolicyObject(json, policy);
+    }
+
+    public static void writeFreezePolicyObject(StringBuilder json, FreezePolicy policy) {
         json.append('{');
         appendBooleanField(json, "allowNormalFreeze", policy.allowNormalFreeze(), false);
         appendBooleanField(json, "allowFastFreeze", policy.allowFastFreeze(), true);
@@ -174,6 +180,10 @@ public final class ResidencyPolicyCodec {
     private static void writeWakePolicy(StringBuilder json, WakePolicy policy) {
         json.append(',');
         appendName(json, "wakePolicy");
+        writeWakePolicyObject(json, policy);
+    }
+
+    public static void writeWakePolicyObject(StringBuilder json, WakePolicy policy) {
         json.append('{');
         writeWakeChannel(json, "packet", policy.packet());
         json.append(',');
@@ -218,6 +228,10 @@ public final class ResidencyPolicyCodec {
     private static void writeRefreezePolicy(StringBuilder json, RefreezePolicy policy) {
         json.append(',');
         appendName(json, "refreezePolicy");
+        writeRefreezePolicyObject(json, policy);
+    }
+
+    public static void writeRefreezePolicyObject(StringBuilder json, RefreezePolicy policy) {
         json.append('{');
         appendName(json, "mode");
         appendQuoted(json, policy.mode().name());
@@ -273,6 +287,12 @@ public final class ResidencyPolicyCodec {
         ResidencyMode mode = requireEnum(json, "mode", path + ".mode", ResidencyMode.class);
         KillPolicy kill = readKillPolicy(
                 requireObject(json, "killPolicy", path + ".killPolicy"), path + ".killPolicy");
+        boolean killOverride = json.has("killOverride")
+                ? requireBoolean(json, "killOverride", path + ".killOverride")
+                : AppResidencyPolicy.defaultKillOverride(mode, kill);
+        boolean freezeOverride = json.has("freezeOverride")
+                ? requireBoolean(json, "freezeOverride", path + ".freezeOverride")
+                : AppResidencyPolicy.defaultFreezeOverride(mode);
         FreezePolicy freeze = readFreezePolicy(
                 requireObject(json, "freezePolicy", path + ".freezePolicy"),
                 path + ".freezePolicy");
@@ -285,7 +305,8 @@ public final class ResidencyPolicyCodec {
                 requireObject(json, "refreezePolicy", path + ".refreezePolicy"),
                 path + ".refreezePolicy");
         return new AppResidencyPolicy(
-                packageName, userId, enabled, mode, kill, freeze, wake, resources, refreeze);
+                packageName, userId, enabled, mode, killOverride, freezeOverride,
+                kill, freeze, wake, resources, refreeze);
     }
 
     private static KillPolicy readKillPolicy(JSONObject json, String path) {
@@ -301,7 +322,7 @@ public final class ResidencyPolicyCodec {
                         json, "protectOsensePerProcess", path + ".protectOsensePerProcess"));
     }
 
-    private static FreezePolicy readFreezePolicy(JSONObject json, String path) {
+    public static FreezePolicy readFreezePolicy(JSONObject json, String path) {
         return new FreezePolicy(
                 requireBoolean(json, "allowNormalFreeze", path + ".allowNormalFreeze"),
                 requireBoolean(json, "allowFastFreeze", path + ".allowFastFreeze"),
@@ -315,7 +336,7 @@ public final class ResidencyPolicyCodec {
                 requireBoolean(json, "lcdOnExemption", path + ".lcdOnExemption"));
     }
 
-    private static WakePolicy readWakePolicy(JSONObject json, String path) {
+    public static WakePolicy readWakePolicy(JSONObject json, String path) {
         WakeChannelPolicy packet = readWakeChannel(
                 requireObject(json, "packet", path + ".packet"), path + ".packet");
         WakeChannelPolicy alarm = readWakeChannel(
@@ -338,7 +359,7 @@ public final class ResidencyPolicyCodec {
                         json, "keptResources", path + ".keptResources", ResourceType.class));
     }
 
-    private static RefreezePolicy readRefreezePolicy(JSONObject json, String path) {
+    public static RefreezePolicy readRefreezePolicy(JSONObject json, String path) {
         return new RefreezePolicy(
                 requireEnum(json, "mode", path + ".mode", RefreezeMode.class),
                 requireLong(json, "defaultDelayMs", path + ".defaultDelayMs"),

@@ -1,8 +1,12 @@
 package com.frostwork.bgenhance.residency.config;
 
 import com.frostwork.bgenhance.residency.codec.ResidencyPolicyCodec;
+import com.frostwork.bgenhance.residency.codec.ResidencyPolicyCodecException;
 import com.frostwork.bgenhance.residency.codec.ResidencyPolicyValidationException;
+import com.frostwork.bgenhance.residency.model.FreezePolicy;
+import com.frostwork.bgenhance.residency.model.RefreezePolicy;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
+import com.frostwork.bgenhance.residency.model.WakePolicy;
 import java.math.BigDecimal;
 import java.util.Iterator;
 import java.util.Map;
@@ -121,7 +125,81 @@ public final class RuntimeConfigCodec {
             json.append(entry.getValue());
             first = false;
         }
-        json.append('}').append('}');
+        json.append('}');
+        if (global.globalFreeze().isActive()) {
+            json.append(',');
+            appendName(json, "globalFreeze");
+            writeGlobalFreezeObject(json, global.globalFreeze());
+        }
+        json.append('}');
+    }
+
+    public String encodeGlobalFreeze(GlobalFreezeConfig config) {
+        GlobalFreezeConfig canonical = validator.validateGlobalFreeze(config);
+        StringBuilder json = new StringBuilder(256);
+        writeGlobalFreezeObject(json, canonical);
+        String encoded = json.toString();
+        validator.validateJsonSize(encoded);
+        return encoded;
+    }
+
+    public GlobalFreezeConfig decodeGlobalFreeze(String encoded) {
+        try {
+            validator.validateJsonSize(encoded);
+            JSONTokener tokener = new JSONTokener(encoded);
+            Object rootValue = tokener.nextValue();
+            if (!(rootValue instanceof JSONObject)) {
+                throw malformed("Global freeze configuration root must be an object");
+            }
+            if (tokener.nextClean() != 0) {
+                throw malformed("Unexpected content after global freeze configuration");
+            }
+            return validator.validateGlobalFreeze(
+                    readGlobalFreezeObject((JSONObject) rootValue, "globalFreeze"));
+        } catch (JSONException exception) {
+            throw new RuntimeConfigCodecException(
+                    "Malformed global freeze configuration JSON", exception);
+        }
+    }
+
+    private static void writeGlobalFreezeObject(
+            StringBuilder json, GlobalFreezeConfig config) {
+        json.append('{');
+        appendName(json, "blockAndroidFreeze");
+        json.append(config.blockAndroidFreeze()).append(',');
+        appendName(json, "freezePolicy");
+        ResidencyPolicyCodec.writeFreezePolicyObject(json, config.freezePolicy());
+        json.append(',');
+        appendName(json, "wakePolicy");
+        ResidencyPolicyCodec.writeWakePolicyObject(json, config.wakePolicy());
+        json.append(',');
+        appendName(json, "refreezePolicy");
+        ResidencyPolicyCodec.writeRefreezePolicyObject(json, config.refreezePolicy());
+        json.append('}');
+    }
+
+    private static GlobalFreezeConfig readGlobalFreezeObject(JSONObject json, String path) {
+        boolean blockAndroidFreeze = requireBoolean(
+                json, "blockAndroidFreeze", path + ".blockAndroidFreeze");
+        try {
+            FreezePolicy freezePolicy = ResidencyPolicyCodec.readFreezePolicy(
+                    requireObject(json, "freezePolicy", path + ".freezePolicy"),
+                    path + ".freezePolicy");
+            WakePolicy wakePolicy = ResidencyPolicyCodec.readWakePolicy(
+                    requireObject(json, "wakePolicy", path + ".wakePolicy"),
+                    path + ".wakePolicy");
+            RefreezePolicy refreezePolicy = ResidencyPolicyCodec.readRefreezePolicy(
+                    requireObject(json, "refreezePolicy", path + ".refreezePolicy"),
+                    path + ".refreezePolicy");
+            return new GlobalFreezeConfig(
+                    freezePolicy, wakePolicy, refreezePolicy, blockAndroidFreeze);
+        } catch (ResidencyPolicyCodecException exception) {
+            throw new RuntimeConfigCodecException(
+                    "Invalid global freeze policy: " + exception.getMessage(), exception);
+        } catch (IllegalArgumentException exception) {
+            throw new RuntimeConfigCodecException(
+                    "Invalid global freeze policy: " + exception.getMessage(), exception);
+        }
     }
 
     private static GlobalFeatureConfig readGlobal(JSONObject json) {
@@ -143,12 +221,18 @@ public final class RuntimeConfigCodec {
             }
             legacyFeatures.put(key, (Boolean) value);
         }
+        GlobalFreezeConfig globalFreeze = json.has("globalFreeze")
+                ? readGlobalFreezeObject(
+                        requireObject(json, "globalFreeze", "global.globalFreeze"),
+                        "global.globalFreeze")
+                : GlobalFreezeConfig.followSystem();
         return new GlobalFeatureConfig(
                 masterEnabled,
                 dryRun,
                 verboseDiagnostics,
                 activePreset,
-                legacyFeatures);
+                legacyFeatures,
+                globalFreeze);
     }
 
     private static JSONObject requireObject(JSONObject parent, String name, String path) {

@@ -11,6 +11,7 @@ import com.frostwork.bgenhance.residency.model.WakeMode;
 import com.frostwork.bgenhance.residency.model.WakeSource;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,6 +29,8 @@ public final class ResidencyIdentityIndex {
 
     private final long policyRevision;
     private final boolean completeUidEnumeration;
+    private final boolean hasGlobalFreezeEligibility;
+    private final Set<Integer> globalFreezeEligibleAppIds;
     private final Map<AppInstanceKey, AppResidencyPolicy> policiesByInstance;
     private final Map<AppInstanceKey, Integer> instanceUids;
     private final Map<String, Integer> packageAppIds;
@@ -37,6 +40,8 @@ public final class ResidencyIdentityIndex {
     private ResidencyIdentityIndex(
             long policyRevision,
             boolean completeUidEnumeration,
+            boolean hasGlobalFreezeEligibility,
+            Set<Integer> globalFreezeEligibleAppIds,
             Map<AppInstanceKey, AppResidencyPolicy> policiesByInstance,
             Map<AppInstanceKey, Integer> instanceUids,
             Map<String, Integer> packageAppIds,
@@ -44,6 +49,8 @@ public final class ResidencyIdentityIndex {
             Map<Integer, Set<String>> uidPackages) {
         this.policyRevision = policyRevision;
         this.completeUidEnumeration = completeUidEnumeration;
+        this.hasGlobalFreezeEligibility = hasGlobalFreezeEligibility;
+        this.globalFreezeEligibleAppIds = globalFreezeEligibleAppIds;
         this.policiesByInstance = policiesByInstance;
         this.instanceUids = instanceUids;
         this.packageAppIds = packageAppIds;
@@ -56,6 +63,8 @@ public final class ResidencyIdentityIndex {
         return new ResidencyIdentityIndex(
                 INVALIDATED_POLICY_REVISION,
                 false,
+                false,
+                Collections.emptySet(),
                 Collections.emptyMap(),
                 Collections.emptyMap(),
                 Collections.emptyMap(),
@@ -105,9 +114,48 @@ public final class ResidencyIdentityIndex {
             Map<String, Integer> packageUids,
             Map<Integer, Set<String>> verifiedUidPackages,
             boolean completeUidEnumeration) {
+        return build(
+                snapshot,
+                packageUids,
+                verifiedUidPackages,
+                completeUidEnumeration,
+                false,
+                Collections.emptySet());
+    }
+
+    public static ResidencyIdentityIndex build(
+            RuntimeConfigSnapshot snapshot,
+            Map<String, Integer> packageUids,
+            Set<Integer> globalFreezeEligibleAppIds) {
+        Objects.requireNonNull(packageUids, "packageUids");
+        Map<Integer, Set<String>> verifiedUidPackages = new TreeMap<>();
+        for (Map.Entry<String, Integer> entry : packageUids.entrySet()) {
+            String packageName = Objects.requireNonNull(entry.getKey(), "packageName");
+            Integer uid = Objects.requireNonNull(entry.getValue(), "uid");
+            verifiedUidPackages
+                    .computeIfAbsent(uid, ignored -> new TreeSet<>())
+                    .add(packageName);
+        }
+        return build(
+                snapshot,
+                packageUids,
+                verifiedUidPackages,
+                true,
+                true,
+                globalFreezeEligibleAppIds);
+    }
+
+    static ResidencyIdentityIndex build(
+            RuntimeConfigSnapshot snapshot,
+            Map<String, Integer> packageUids,
+            Map<Integer, Set<String>> verifiedUidPackages,
+            boolean completeUidEnumeration,
+            boolean hasGlobalFreezeEligibility,
+            Set<Integer> globalFreezeEligibleAppIds) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(packageUids, "packageUids");
         Objects.requireNonNull(verifiedUidPackages, "verifiedUidPackages");
+        Objects.requireNonNull(globalFreezeEligibleAppIds, "globalFreezeEligibleAppIds");
 
         Map<String, Integer> packageAppIdCopy = new TreeMap<>();
         Map<Integer, Set<String>> mutableAppIdPackages = new TreeMap<>();
@@ -142,9 +190,23 @@ public final class ResidencyIdentityIndex {
         Map<AppInstanceKey, Integer> instanceUids = verifiedInstanceUids(
                 snapshot.policiesByInstance(), immutableUidPackages);
 
+        Set<Integer> sanitizedEligible = Collections.emptySet();
+        if (hasGlobalFreezeEligibility && !globalFreezeEligibleAppIds.isEmpty()) {
+            Set<Integer> copy = new HashSet<>(globalFreezeEligibleAppIds.size());
+            for (Integer candidate : globalFreezeEligibleAppIds) {
+                if (candidate != null && candidate >= FIRST_APPLICATION_UID
+                        && candidate < PER_USER_RANGE) {
+                    copy.add(candidate);
+                }
+            }
+            sanitizedEligible = Collections.unmodifiableSet(copy);
+        }
+
         return new ResidencyIdentityIndex(
                 snapshot.policyRevision(),
                 completeUidEnumeration,
+                hasGlobalFreezeEligibility,
+                sanitizedEligible,
                 snapshot.policiesByInstance(),
                 Collections.unmodifiableMap(instanceUids),
                 Collections.unmodifiableMap(new LinkedHashMap<>(packageAppIdCopy)),
@@ -445,6 +507,16 @@ public final class ResidencyIdentityIndex {
             Set<String> uidCandidates,
             UidPolicyScope policyScope) {
         if (uidCandidates.isEmpty()) {
+            if (hasGlobalFreezeEligibility
+                    && target.hasUid()
+                    && globalFreezeEligibleAppIds.contains(appId(target.uid()))) {
+                return resolution(
+                        IdentityResolutionStatus.UNMANAGED,
+                        target,
+                        null,
+                        Collections.emptySet(),
+                        null);
+            }
             return resolution(
                     IdentityResolutionStatus.UNKNOWN,
                     target,
@@ -551,6 +623,17 @@ public final class ResidencyIdentityIndex {
             return false;
         }
         if (!first.enabled() || firstSystemManaged) return true;
+        if (policyScope == UidPolicyScope.FULL) {
+            return first.killOverride() == second.killOverride()
+                    && first.freezeOverride() == second.freezeOverride()
+                    && first.killPolicy().equals(second.killPolicy())
+                    && first.freezePolicy().equals(second.freezePolicy())
+                    && first.wakePolicy().equals(second.wakePolicy())
+                    && first.resourcePolicy().equals(second.resourcePolicy())
+                    && first.refreezePolicy().equals(second.refreezePolicy());
+        }
+        if (first.freezeOverride() != second.freezeOverride()) return false;
+        if (!first.freezeOverride()) return true;
         switch (policyScope) {
             case NORMAL_FREEZE:
                 return sameFreezeAction(
@@ -637,7 +720,9 @@ public final class ResidencyIdentityIndex {
                                 policyScope.refreezeSourceOrNull(), "refreezeSource"));
             case FULL:
             default:
-                return first.killPolicy().equals(second.killPolicy())
+                return first.killOverride() == second.killOverride()
+                        && first.freezeOverride() == second.freezeOverride()
+                        && first.killPolicy().equals(second.killPolicy())
                         && first.freezePolicy().equals(second.freezePolicy())
                         && first.wakePolicy().equals(second.wakePolicy())
                         && first.resourcePolicy().equals(second.resourcePolicy())
@@ -731,8 +816,36 @@ public final class ResidencyIdentityIndex {
         return uid % PER_USER_RANGE;
     }
 
+    /**
+     * Lock-free O(1) verification that a target belongs to a verified ordinary third-party
+     * user application eligible for global freeze policies (never core, system, persistent,
+     * push, critical, or module packages).
+     */
+    public boolean isGlobalFreezeEligible(ResidencyTarget target) {
+        if (target == null || isInvalidated() || !hasGlobalFreezeEligibility || !target.hasUid()) {
+            return false;
+        }
+        int targetAppId = appId(target.uid());
+        if (isSystemUid(targetAppId) || !globalFreezeEligibleAppIds.contains(targetAppId)) {
+            return false;
+        }
+        String packageName = target.packageName();
+        if (packageName != null) {
+            if (AndroidPackageUidSource.PROTECTED_PACKAGES.contains(packageName)) {
+                return false;
+            }
+            Integer indexedAppId = packageAppIds.get(packageName);
+            if (indexedAppId != null && indexedAppId.intValue() != targetAppId) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public long policyRevision() { return policyRevision; }
     public boolean hasCompleteUidEnumeration() { return completeUidEnumeration; }
+    public boolean hasGlobalFreezeEligibility() { return hasGlobalFreezeEligibility; }
+    public Set<Integer> globalFreezeEligibleAppIds() { return globalFreezeEligibleAppIds; }
     public boolean isInvalidated() { return policyRevision == INVALIDATED_POLICY_REVISION; }
     public Map<String, Integer> packageAppIds() { return packageAppIds; }
     public Map<Integer, Set<String>> appIdPackages() { return appIdPackages; }

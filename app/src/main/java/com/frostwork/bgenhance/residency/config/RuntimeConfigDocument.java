@@ -33,7 +33,8 @@ public final class RuntimeConfigDocument {
                 sourceGlobal.dryRun(),
                 sourceGlobal.verboseDiagnostics(),
                 sourceGlobal.activePreset(),
-                sourceGlobal.legacyFeatures());
+                sourceGlobal.legacyFeatures(),
+                sourceGlobal.globalFreeze());
 
         ResidencyPolicyDocument sourceResidency =
                 Objects.requireNonNull(residency, "residency");

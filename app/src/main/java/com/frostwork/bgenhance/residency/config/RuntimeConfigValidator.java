@@ -46,6 +46,7 @@ public final class RuntimeConfigValidator {
                 throw invalid("global.legacyFeatures contains an empty key");
             }
         }
+        validateGlobalFreeze(global.globalFreeze());
 
         ResidencyPolicyDocument residency;
         try {
@@ -61,6 +62,22 @@ public final class RuntimeConfigValidator {
                 document.updatedAtEpochMs(),
                 global,
                 residency);
+    }
+
+    public GlobalFreezeConfig validateGlobalFreeze(GlobalFreezeConfig globalFreeze) {
+        Objects.requireNonNull(globalFreeze, "global.globalFreeze");
+        try {
+            ResidencyPolicyValidator.validateFreezePolicy(
+                    "global.globalFreeze.freezePolicy", globalFreeze.freezePolicy());
+            ResidencyPolicyValidator.validateWakePolicy(
+                    "global.globalFreeze.wakePolicy", globalFreeze.wakePolicy());
+            ResidencyPolicyValidator.validateRefreezePolicy(
+                    "global.globalFreeze.refreezePolicy", globalFreeze.refreezePolicy());
+        } catch (ResidencyPolicyValidationException exception) {
+            throw new RuntimeConfigValidationException(
+                    "Invalid global freeze policy: " + exception.getMessage(), exception);
+        }
+        return globalFreeze;
     }
 
     public void validateJsonSize(String json) {

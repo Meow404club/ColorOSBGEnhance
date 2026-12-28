@@ -1,18 +1,54 @@
 package com.frostwork.bgenhance.residency.runtime;
 
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Process;
 import com.frostwork.bgenhance.residency.model.AppInstanceKey;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
 /** Public PackageManager-backed UID source for a hook host process. */
 public final class AndroidPackageUidSource implements PackageUidSource {
+    private static final int MATCH_ANY_USER_FLAG = 0x00400000;
+    private static final int FIRST_APPLICATION_APP_ID = 10_000;
+    private static final int PER_USER_RANGE = AppInstanceKey.PER_USER_RANGE;
+    private static final int DISQUALIFYING_FLAGS = ApplicationInfo.FLAG_SYSTEM
+            | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+            | ApplicationInfo.FLAG_PERSISTENT;
+    static final Set<String> PROTECTED_PACKAGES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(
+                    "android",
+                    "com.frostwork.bgenhance",
+                    "com.android.packageinstaller",
+                    "com.android.permissioncontroller",
+                    "com.android.phone",
+                    "com.android.providers.settings",
+                    "com.android.settings",
+                    "com.android.systemui",
+                    "com.coloros.alarmclock",
+                    "com.coloros.mcs",
+                    "com.google.android.gms",
+                    "com.google.android.gsf",
+                    "com.google.android.packageinstaller",
+                    "com.google.android.permissioncontroller",
+                    "com.heytap.mcs",
+                    "com.oplus.athena",
+                    "com.oplus.mcs",
+                    "com.oplus.notificationmanager",
+                    "com.oplus.permissioncontroller",
+                    "com.oplus.safecenter",
+                    "com.oplus.securitypermission",
+                    "com.oplus.systemui")));
+
     private final PackageManager packageManager;
 
     public AndroidPackageUidSource(PackageManager packageManager) {
@@ -101,5 +137,54 @@ public final class AndroidPackageUidSource implements PackageUidSource {
             if (packageName != null && !packageName.isEmpty()) result.add(packageName);
         }
         return Collections.unmodifiableSet(result);
+    }
+
+    @Override
+    public Optional<Set<Integer>> findGlobalFreezeEligibleAppIds() {
+        if (!hasCompleteUidEnumeration()) return Optional.empty();
+        List<ApplicationInfo> apps = loadInstalledApplications();
+        if (apps == null) return Optional.empty();
+        return Optional.of(classifyEligibleThirdPartyAppIds(apps));
+    }
+
+    @SuppressWarnings("deprecation")
+    private List<ApplicationInfo> loadInstalledApplications() {
+        try {
+            List<ApplicationInfo> allUsers =
+                    packageManager.getInstalledApplications(MATCH_ANY_USER_FLAG);
+            if (allUsers != null) return allUsers;
+        } catch (RuntimeException ignored) {
+            // Fall back to standard query when MATCH_ANY_USER is unavailable.
+        }
+        return packageManager.getInstalledApplications(0);
+    }
+
+    /**
+     * Classifies installed applications into ordinary third-party user appIds, excluding
+     * core UIDs, system/updated-system/persistent packages, push/critical packages, the
+     * module itself, and any appId shared with a disqualified package.
+     */
+    public static Set<Integer> classifyEligibleThirdPartyAppIds(List<ApplicationInfo> apps) {
+        Set<Integer> eligible = new HashSet<>();
+        Set<Integer> disqualified = new HashSet<>();
+        for (ApplicationInfo info : apps) {
+            if (info == null || info.uid < 0) continue;
+            int appId = info.uid % PER_USER_RANGE;
+            if (appId < FIRST_APPLICATION_APP_ID) {
+                disqualified.add(appId);
+                continue;
+            }
+            String pkg = info.packageName;
+            boolean protectedPkg = pkg == null || pkg.isEmpty()
+                    || PROTECTED_PACKAGES.contains(pkg)
+                    || (info.flags & DISQUALIFYING_FLAGS) != 0;
+            if (protectedPkg) {
+                disqualified.add(appId);
+            } else {
+                eligible.add(appId);
+            }
+        }
+        eligible.removeAll(disqualified);
+        return Collections.unmodifiableSet(eligible);
     }
 }

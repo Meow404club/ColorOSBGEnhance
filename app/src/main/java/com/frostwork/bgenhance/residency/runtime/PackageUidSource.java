@@ -1,6 +1,7 @@
 package com.frostwork.bgenhance.residency.runtime;
 
 import com.frostwork.bgenhance.residency.model.AppInstanceKey;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -28,4 +29,12 @@ public interface PackageUidSource {
 
     /** Returns every installed package sharing this full UID. */
     Set<String> findPackagesForUid(int uid);
+
+    /**
+     * Returns verified ordinary third-party user application appIds eligible for global
+     * freeze policy, or empty when system-wide package enumeration is unavailable.
+     */
+    default Optional<Set<Integer>> findGlobalFreezeEligibleAppIds() {
+        return Optional.empty();
+    }
 }

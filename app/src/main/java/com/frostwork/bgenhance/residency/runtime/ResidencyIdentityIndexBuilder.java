@@ -2,11 +2,13 @@ package com.frostwork.bgenhance.residency.runtime;
 
 import com.frostwork.bgenhance.residency.model.AppInstanceKey;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -69,8 +71,24 @@ public final class ResidencyIdentityIndexBuilder {
                 putPackageUid(packageAppIdSeeds, sharedPackage, resolvedUid);
             }
         }
+        boolean hasGlobalFreezeEligibility = false;
+        Set<Integer> eligibleAppIds = Collections.emptySet();
+        if (snapshot.hasGlobalFreezePolicy()) {
+            Optional<Set<Integer>> resolved = Objects.requireNonNull(
+                    packageUidSource.findGlobalFreezeEligibleAppIds(),
+                    "packageUidSource global freeze appIds");
+            if (resolved.isPresent()) {
+                hasGlobalFreezeEligibility = true;
+                eligibleAppIds = resolved.get();
+            }
+        }
         return ResidencyIdentityIndex.build(
-                snapshot, packageAppIdSeeds, verifiedUidPackages, completeUidEnumeration);
+                snapshot,
+                packageAppIdSeeds,
+                verifiedUidPackages,
+                completeUidEnumeration,
+                hasGlobalFreezeEligibility,
+                eligibleAppIds);
     }
 
     private static void putPackageUid(

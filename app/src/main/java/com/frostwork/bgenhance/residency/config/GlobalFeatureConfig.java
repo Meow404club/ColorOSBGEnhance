@@ -12,6 +12,7 @@ public final class GlobalFeatureConfig {
     private final boolean verboseDiagnostics;
     private final String activePreset;
     private final Map<String, Boolean> legacyFeatures;
+    private final GlobalFreezeConfig globalFreeze;
 
     public GlobalFeatureConfig(
             boolean masterEnabled,
@@ -19,6 +20,22 @@ public final class GlobalFeatureConfig {
             boolean verboseDiagnostics,
             String activePreset,
             Map<String, Boolean> legacyFeatures) {
+        this(
+                masterEnabled,
+                dryRun,
+                verboseDiagnostics,
+                activePreset,
+                legacyFeatures,
+                GlobalFreezeConfig.followSystem());
+    }
+
+    public GlobalFeatureConfig(
+            boolean masterEnabled,
+            boolean dryRun,
+            boolean verboseDiagnostics,
+            String activePreset,
+            Map<String, Boolean> legacyFeatures,
+            GlobalFreezeConfig globalFreeze) {
         this.masterEnabled = masterEnabled;
         this.dryRun = dryRun;
         this.verboseDiagnostics = verboseDiagnostics;
@@ -34,10 +51,13 @@ public final class GlobalFeatureConfig {
                             "legacyFeatures contains null value for " + entry.getKey()));
         }
         this.legacyFeatures = Collections.unmodifiableMap(copy);
+        this.globalFreeze = Objects.requireNonNull(globalFreeze, "globalFreeze");
     }
 
     public static GlobalFeatureConfig defaults() {
-        return new GlobalFeatureConfig(true, false, false, "balanced", Collections.emptyMap());
+        return new GlobalFeatureConfig(
+                true, false, false, "balanced", Collections.emptyMap(),
+                GlobalFreezeConfig.followSystem());
     }
 
     public boolean masterEnabled() { return masterEnabled; }
@@ -45,6 +65,7 @@ public final class GlobalFeatureConfig {
     public boolean verboseDiagnostics() { return verboseDiagnostics; }
     public String activePreset() { return activePreset; }
     public Map<String, Boolean> legacyFeatures() { return legacyFeatures; }
+    public GlobalFreezeConfig globalFreeze() { return globalFreeze; }
 
     @Override
     public boolean equals(Object other) {
@@ -55,12 +76,14 @@ public final class GlobalFeatureConfig {
                 && dryRun == that.dryRun
                 && verboseDiagnostics == that.verboseDiagnostics
                 && activePreset.equals(that.activePreset)
-                && legacyFeatures.equals(that.legacyFeatures);
+                && legacyFeatures.equals(that.legacyFeatures)
+                && globalFreeze.equals(that.globalFreeze);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(
-                masterEnabled, dryRun, verboseDiagnostics, activePreset, legacyFeatures);
+                masterEnabled, dryRun, verboseDiagnostics, activePreset, legacyFeatures,
+                globalFreeze);
     }
 }

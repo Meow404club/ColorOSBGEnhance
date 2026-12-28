@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.os.UserManager;
 import android.util.Log;
 import com.frostwork.bgenhance.residency.config.GlobalFeatureConfig;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.config.RuntimeConfigCodec;
 import com.frostwork.bgenhance.residency.config.RuntimeConfigDocument;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
@@ -609,6 +610,10 @@ public final class HookConfig {
             }
             featureFlags.put(key, preferences.getBoolean(key, entry.getValue()));
         }
+        GlobalFreezeConfig globalFreeze = GlobalFreezeConfig.fromLegacyFlags(
+                Boolean.TRUE.equals(featureFlags.get(ModuleSettings.KEY_HANS)),
+                Boolean.TRUE.equals(featureFlags.get(ModuleSettings.KEY_SUPER_FREEZE)),
+                Boolean.TRUE.equals(featureFlags.get(ModuleSettings.KEY_ANDROID_FREEZE)));
         GlobalFeatureConfig global = new GlobalFeatureConfig(
                 preferences.getBoolean(
                         ModuleSettings.KEY_MASTER_ENABLE,
@@ -622,7 +627,8 @@ public final class HookConfig {
                 preferences.getString(
                         ModuleSettings.KEY_ACTIVE_PRESET,
                         ModuleSettings.PRESET_BALANCED),
-                featureFlags);
+                featureFlags,
+                globalFreeze);
         return new RuntimeConfigDocument(
                 RuntimeConfigDocument.DOCUMENT_TYPE,
                 RuntimeConfigDocument.CURRENT_SCHEMA_VERSION,

@@ -89,25 +89,36 @@ public final class ResidencyPolicyValidator {
             throw invalid(prefix + ".userId cannot form a non-negative UID");
         }
 
-        FreezePolicy freeze = rule.freezePolicy();
-        validateDelay(prefix + ".freezePolicy.rToMDelayMs", freeze.rToMDelayMs());
-        validateDelay(prefix + ".freezePolicy.mToFDelayMs", freeze.mToFDelayMs());
+        validateFreezePolicy(prefix + ".freezePolicy", rule.freezePolicy());
+        validateWakePolicy(prefix + ".wakePolicy", rule.wakePolicy());
+        validateRefreezePolicy(prefix + ".refreezePolicy", rule.refreezePolicy());
+    }
+
+    public static void validateFreezePolicy(String path, FreezePolicy freeze) {
+        Objects.requireNonNull(freeze, path);
+        validateDelay(path + ".rToMDelayMs", freeze.rToMDelayMs());
+        validateDelay(path + ".mToFDelayMs", freeze.mToFDelayMs());
         if (freeze.customTiming()
                 && (freeze.rToMDelayMs() == 0L || freeze.mToFDelayMs() == 0L)) {
-            throw invalid(prefix + ".freezePolicy custom timing requires non-zero delays");
+            throw invalid(path + " custom timing requires non-zero delays");
         }
+    }
 
-        validateWakeChannel(prefix + ".wakePolicy.packet", rule.wakePolicy().packet());
-        validateWakeChannel(prefix + ".wakePolicy.alarm", rule.wakePolicy().alarm());
+    public static void validateWakePolicy(String path, com.frostwork.bgenhance.residency.model.WakePolicy wake) {
+        Objects.requireNonNull(wake, path);
+        validateWakeChannel(path + ".packet", wake.packet());
+        validateWakeChannel(path + ".alarm", wake.alarm());
+    }
 
-        RefreezePolicy refreeze = rule.refreezePolicy();
-        validateDelay(prefix + ".refreezePolicy.defaultDelayMs", refreeze.defaultDelayMs());
-        validateDelay(prefix + ".refreezePolicy.packetDelayMs", refreeze.packetDelayMs());
-        validateDelay(prefix + ".refreezePolicy.alarmDelayMs", refreeze.alarmDelayMs());
-        validateDelay(prefix + ".refreezePolicy.binderDelayMs", refreeze.binderDelayMs());
-        validateDelay(prefix + ".refreezePolicy.serviceDelayMs", refreeze.serviceDelayMs());
-        validateDelay(prefix + ".refreezePolicy.broadcastDelayMs", refreeze.broadcastDelayMs());
-        validateDelay(prefix + ".refreezePolicy.jobDelayMs", refreeze.jobDelayMs());
+    public static void validateRefreezePolicy(String path, RefreezePolicy refreeze) {
+        Objects.requireNonNull(refreeze, path);
+        validateDelay(path + ".defaultDelayMs", refreeze.defaultDelayMs());
+        validateDelay(path + ".packetDelayMs", refreeze.packetDelayMs());
+        validateDelay(path + ".alarmDelayMs", refreeze.alarmDelayMs());
+        validateDelay(path + ".binderDelayMs", refreeze.binderDelayMs());
+        validateDelay(path + ".serviceDelayMs", refreeze.serviceDelayMs());
+        validateDelay(path + ".broadcastDelayMs", refreeze.broadcastDelayMs());
+        validateDelay(path + ".jobDelayMs", refreeze.jobDelayMs());
     }
 
     private static void validateWakeChannel(String path, WakeChannelPolicy channel) {

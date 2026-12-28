@@ -1,5 +1,7 @@
 package com.frostwork.bgenhance.residency.decision;
 
+import com.frostwork.bgenhance.FeatureIds;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.AppResidencyPolicy;
 import com.frostwork.bgenhance.residency.model.FreezePolicy;
 import com.frostwork.bgenhance.residency.model.KillPolicy;
@@ -9,6 +11,7 @@ import com.frostwork.bgenhance.residency.model.ResidencyMode;
 import com.frostwork.bgenhance.residency.model.ResourcePolicy;
 import com.frostwork.bgenhance.residency.model.WakeChannelPolicy;
 import com.frostwork.bgenhance.residency.model.WakeMode;
+import com.frostwork.bgenhance.residency.model.WakePolicy;
 import com.frostwork.bgenhance.residency.model.WakeSource;
 import com.frostwork.bgenhance.residency.runtime.IdentityResolutionStatus;
 import com.frostwork.bgenhance.residency.runtime.ResidencyIdentityIndex;
@@ -66,16 +69,23 @@ public final class ResidencyDecisionEngine {
                     evaluation.trace());
         }
 
-        boolean protectedPath = globalProtection
-                || protects(evaluation.policy().killPolicy(), context.path());
+        AppResidencyPolicy policy = evaluation.policy();
+        boolean protectedPath;
+        DecisionReason reason;
+        if (policy.killOverride()) {
+            protectedPath = protects(policy.killPolicy(), context.path());
+            reason = protectedPath
+                    ? DecisionReason.POLICY_PROTECTS_KILL
+                    : DecisionReason.POLICY_ALLOWS_KILL;
+        } else {
+            protectedPath = globalProtection;
+            reason = protectedPath
+                    ? DecisionReason.GLOBAL_FEATURE_PROTECTS_KILL
+                    : DecisionReason.POLICY_ALLOWS_KILL;
+        }
         KillDecision.Action policyAction = protectedPath
                 ? KillDecision.Action.BLOCK_ACTION
                 : KillDecision.Action.ALLOW_SYSTEM;
-        DecisionReason reason = protectedPath
-                ? (globalProtection
-                        ? DecisionReason.GLOBAL_FEATURE_PROTECTS_KILL
-                        : DecisionReason.POLICY_PROTECTS_KILL)
-                : DecisionReason.POLICY_ALLOWS_KILL;
         return finishKill(context, evaluation, policyAction, reason);
     }
 
@@ -83,7 +93,19 @@ public final class ResidencyDecisionEngine {
         Objects.requireNonNull(context, "context");
         Evaluation evaluation = evaluate(
                 context, "", true, UidPolicyScope.forFreezeSource(context.source()));
-        if (!evaluation.active()) {
+        if (!evaluation.active() || !evaluation.policy().freezeOverride()) {
+            if (shouldEvaluateGlobalFreeze(evaluation)) {
+                return decideGlobalFreeze(context, evaluation);
+            }
+            if (evaluation.active()) {
+                return finishFreeze(
+                        context,
+                        evaluation,
+                        FreezeDecision.Action.ALLOW_SYSTEM,
+                        0L,
+                        0L,
+                        DecisionReason.POLICY_ALLOWS_FREEZE);
+            }
             return new FreezeDecision(
                     FreezeDecision.Action.ALLOW_SYSTEM,
                     FreezeDecision.Action.ALLOW_SYSTEM,
@@ -125,7 +147,18 @@ public final class ResidencyDecisionEngine {
         Objects.requireNonNull(context, "context");
         Evaluation evaluation = evaluate(
                 context, "", true, context.uidPolicyScope());
-        if (!evaluation.active()) {
+        if (!evaluation.active() || !evaluation.policy().freezeOverride()) {
+            if (shouldEvaluateGlobalFreeze(evaluation)) {
+                return decideGlobalFreezeTiming(context, evaluation);
+            }
+            if (evaluation.active()) {
+                return finishFreezeTiming(
+                        context,
+                        evaluation,
+                        FreezeTimingDecision.Action.FOLLOW_SYSTEM,
+                        0L,
+                        DecisionReason.POLICY_FOLLOWS_FREEZE_TIMING);
+            }
             return new FreezeTimingDecision(
                     FreezeTimingDecision.Action.FOLLOW_SYSTEM,
                     FreezeTimingDecision.Action.FOLLOW_SYSTEM,
@@ -175,7 +208,17 @@ public final class ResidencyDecisionEngine {
         Objects.requireNonNull(context, "context");
         Evaluation evaluation = evaluate(
                 context, "", true, context.uidPolicyScope());
-        if (!evaluation.active()) {
+        if (!evaluation.active() || !evaluation.policy().freezeOverride()) {
+            if (shouldEvaluateGlobalFreeze(evaluation)) {
+                return decideGlobalFreezeExemption(context, evaluation);
+            }
+            if (evaluation.active()) {
+                return finishFreezeExemption(
+                        context,
+                        evaluation,
+                        FreezeExemptionDecision.Action.FOLLOW_SYSTEM,
+                        DecisionReason.POLICY_FOLLOWS_EXEMPTION);
+            }
             return new FreezeExemptionDecision(
                     FreezeExemptionDecision.Action.FOLLOW_SYSTEM,
                     FreezeExemptionDecision.Action.FOLLOW_SYSTEM,
@@ -204,7 +247,18 @@ public final class ResidencyDecisionEngine {
         Objects.requireNonNull(context, "context");
         Evaluation evaluation = evaluate(
                 context, "", true, UidPolicyScope.forWakeSource(context.source()));
-        if (!evaluation.active()) {
+        if (!evaluation.active() || !evaluation.policy().freezeOverride()) {
+            if (shouldEvaluateGlobalFreeze(evaluation)) {
+                return decideGlobalWake(context, evaluation);
+            }
+            if (evaluation.active()) {
+                return finishWake(
+                        context,
+                        evaluation,
+                        WakeDecision.Action.ALLOW_SYSTEM,
+                        0L,
+                        DecisionReason.WAKE_FOLLOWS_SYSTEM);
+            }
             return new WakeDecision(
                     WakeDecision.Action.ALLOW_SYSTEM,
                     WakeDecision.Action.ALLOW_SYSTEM,
@@ -231,7 +285,7 @@ public final class ResidencyDecisionEngine {
         }
 
         WakeMode mode = appPolicy.wakePolicy().modeFor(context.source());
-        long cooldownMs = cooldownFor(appPolicy, context.source());
+        long cooldownMs = cooldownFor(appPolicy.wakePolicy(), context.source());
         switch (mode) {
             case ALLOW:
                 return finishWake(
@@ -271,6 +325,13 @@ public final class ResidencyDecisionEngine {
                     ResourceDecision.Action.ALLOW_SYSTEM,
                     evaluation.trace());
         }
+        if (!evaluation.policy().freezeOverride()) {
+            return finishResource(
+                    context,
+                    evaluation,
+                    ResourceDecision.Action.ALLOW_SYSTEM,
+                    DecisionReason.RESOURCE_FOLLOWS_SYSTEM);
+        }
 
         ResourcePolicy policy = evaluation.policy().resourcePolicy();
         boolean keep = context.kind() == ResourceContext.Kind.NETWORK
@@ -293,7 +354,18 @@ public final class ResidencyDecisionEngine {
                 "",
                 true,
                 UidPolicyScope.forRefreezeSource(context.wakeSource()));
-        if (!evaluation.active()) {
+        if (!evaluation.active() || !evaluation.policy().freezeOverride()) {
+            if (shouldEvaluateGlobalFreeze(evaluation)) {
+                return decideGlobalRefreeze(context, evaluation);
+            }
+            if (evaluation.active()) {
+                return finishRefreeze(
+                        context,
+                        evaluation,
+                        RefreezeDecision.Action.ALLOW_SYSTEM,
+                        0L,
+                        DecisionReason.REFREEZE_FOLLOWS_SYSTEM);
+            }
             return new RefreezeDecision(
                     RefreezeDecision.Action.ALLOW_SYSTEM,
                     RefreezeDecision.Action.ALLOW_SYSTEM,
@@ -347,6 +419,243 @@ public final class ResidencyDecisionEngine {
                         DecisionReason.REFREEZE_DISABLED);
             default:
                 throw new AssertionError(mode);
+        }
+    }
+
+    private boolean shouldEvaluateGlobalFreeze(Evaluation evaluation) {
+        if (!snapshot.hasGlobalFreezePolicy()) return false;
+        if (evaluation.active()) return !evaluation.policy().freezeOverride();
+        return globalProtectionCanApply(evaluation.trace().reason());
+    }
+
+    private FreezeDecision decideGlobalFreeze(FreezeContext context, Evaluation evaluation) {
+        if (!identityIndex.isGlobalFreezeEligible(context.target())) {
+            return finishFreeze(
+                    context,
+                    evaluation,
+                    FreezeDecision.Action.ALLOW_SYSTEM,
+                    0L,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_INELIGIBLE);
+        }
+        GlobalFreezeConfig globalFreeze = snapshot.globalFreeze();
+        FreezePolicy policy = globalFreeze.freezePolicy();
+        if (FeatureIds.ANDROID_FREEZE.equals(context.featureId())) {
+            if (globalFreeze.blocksAndroidFreeze()) {
+                return finishFreeze(
+                        context,
+                        evaluation,
+                        FreezeDecision.Action.BLOCK_FREEZE,
+                        0L,
+                        0L,
+                        policy.fullExemption()
+                                ? DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION
+                                : DecisionReason.GLOBAL_FREEZE_BLOCKS);
+            }
+            return finishFreeze(
+                    context,
+                    evaluation,
+                    FreezeDecision.Action.ALLOW_SYSTEM,
+                    0L,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_ALLOWS);
+        }
+        FreezeDecision.Action action;
+        DecisionReason reason;
+        if (policy.fullExemption()) {
+            action = FreezeDecision.Action.BLOCK_FREEZE;
+            reason = DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION;
+        } else if (!policy.allows(context.source())) {
+            action = FreezeDecision.Action.BLOCK_FREEZE;
+            reason = DecisionReason.GLOBAL_FREEZE_BLOCKS;
+        } else if (policy.customTiming()) {
+            action = FreezeDecision.Action.APPLY_CUSTOM_TIMING;
+            reason = DecisionReason.GLOBAL_FREEZE_CUSTOM_TIMING;
+        } else {
+            action = FreezeDecision.Action.ALLOW_SYSTEM;
+            reason = DecisionReason.GLOBAL_FREEZE_ALLOWS;
+        }
+        long rToMDelayMs = action == FreezeDecision.Action.APPLY_CUSTOM_TIMING
+                ? policy.rToMDelayMs() : 0L;
+        long mToFDelayMs = action == FreezeDecision.Action.APPLY_CUSTOM_TIMING
+                ? policy.mToFDelayMs() : 0L;
+        return finishFreeze(context, evaluation, action, rToMDelayMs, mToFDelayMs, reason);
+    }
+
+    private FreezeTimingDecision decideGlobalFreezeTiming(
+            FreezeTimingContext context, Evaluation evaluation) {
+        if (!identityIndex.isGlobalFreezeEligible(context.target())) {
+            return finishFreezeTiming(
+                    context,
+                    evaluation,
+                    FreezeTimingDecision.Action.FOLLOW_SYSTEM,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_INELIGIBLE);
+        }
+        FreezePolicy policy = snapshot.globalFreeze().freezePolicy();
+        if (policy.fullExemption()) {
+            return finishFreezeTiming(
+                    context,
+                    evaluation,
+                    FreezeTimingDecision.Action.FOLLOW_SYSTEM,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION);
+        }
+        if (!policy.customTiming()) {
+            return finishFreezeTiming(
+                    context,
+                    evaluation,
+                    FreezeTimingDecision.Action.FOLLOW_SYSTEM,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_ALLOWS);
+        }
+        long delayMs = context.transition() == FreezeTimingContext.Transition.R_TO_M
+                ? policy.rToMDelayMs() : policy.mToFDelayMs();
+        return finishFreezeTiming(
+                context,
+                evaluation,
+                FreezeTimingDecision.Action.APPLY_CUSTOM_TIMING,
+                delayMs,
+                DecisionReason.GLOBAL_FREEZE_CUSTOM_TIMING);
+    }
+
+    private FreezeExemptionDecision decideGlobalFreezeExemption(
+            FreezeExemptionContext context, Evaluation evaluation) {
+        if (!identityIndex.isGlobalFreezeEligible(context.target())) {
+            return finishFreezeExemption(
+                    context,
+                    evaluation,
+                    FreezeExemptionDecision.Action.FOLLOW_SYSTEM,
+                    DecisionReason.GLOBAL_FREEZE_INELIGIBLE);
+        }
+        FreezePolicy policy = snapshot.globalFreeze().freezePolicy();
+        boolean fullExemption = policy.fullExemption();
+        boolean lcdOnExemption = context.kind() == FreezeExemptionContext.Kind.LCD_ON
+                && policy.lcdOnExemption();
+        FreezeExemptionDecision.Action action = fullExemption || lcdOnExemption
+                ? FreezeExemptionDecision.Action.GRANT_EXEMPTION
+                : FreezeExemptionDecision.Action.FOLLOW_SYSTEM;
+        return finishFreezeExemption(
+                context,
+                evaluation,
+                action,
+                fullExemption
+                        ? DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION
+                        : lcdOnExemption
+                                ? DecisionReason.GLOBAL_FREEZE_LCD_ON_EXEMPTION
+                                : DecisionReason.GLOBAL_FREEZE_ALLOWS);
+    }
+
+    private WakeDecision decideGlobalWake(WakeContext context, Evaluation evaluation) {
+        if (!identityIndex.isGlobalFreezeEligible(context.target())) {
+            return finishWake(
+                    context,
+                    evaluation,
+                    WakeDecision.Action.ALLOW_SYSTEM,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_INELIGIBLE);
+        }
+        if (context.source().isAlwaysAllowed()) {
+            return finishWake(
+                    context,
+                    evaluation,
+                    WakeDecision.Action.ALLOW_SYSTEM,
+                    0L,
+                    DecisionReason.SAFE_WAKE_SOURCE);
+        }
+        GlobalFreezeConfig globalFreeze = snapshot.globalFreeze();
+        if (globalFreeze.freezePolicy().fullExemption()) {
+            return finishWake(
+                    context,
+                    evaluation,
+                    WakeDecision.Action.ALLOW_WAKE,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION);
+        }
+        WakePolicy wakePolicy = globalFreeze.wakePolicy();
+        WakeMode mode = wakePolicy.modeFor(context.source());
+        long cooldownMs = cooldownFor(wakePolicy, context.source());
+        switch (mode) {
+            case ALLOW:
+                return finishWake(
+                        context,
+                        evaluation,
+                        WakeDecision.Action.ALLOW_SYSTEM,
+                        0L,
+                        DecisionReason.GLOBAL_WAKE_ALLOWS);
+            case THROTTLE:
+                return finishWake(
+                        context,
+                        evaluation,
+                        WakeDecision.Action.THROTTLE_WAKE,
+                        cooldownMs,
+                        DecisionReason.GLOBAL_WAKE_THROTTLED);
+            case BLOCK:
+                return finishWake(
+                        context,
+                        evaluation,
+                        WakeDecision.Action.BLOCK_WAKE,
+                        0L,
+                        DecisionReason.GLOBAL_WAKE_BLOCKED);
+            default:
+                throw new AssertionError(mode);
+        }
+    }
+
+    private RefreezeDecision decideGlobalRefreeze(
+            RefreezeContext context, Evaluation evaluation) {
+        if (!identityIndex.isGlobalFreezeEligible(context.target())) {
+            return finishRefreeze(
+                    context,
+                    evaluation,
+                    RefreezeDecision.Action.ALLOW_SYSTEM,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_INELIGIBLE);
+        }
+        GlobalFreezeConfig globalFreeze = snapshot.globalFreeze();
+        if (globalFreeze.freezePolicy().fullExemption()) {
+            return finishRefreeze(
+                    context,
+                    evaluation,
+                    RefreezeDecision.Action.DISABLE_REFREEZE,
+                    0L,
+                    DecisionReason.GLOBAL_FREEZE_FULL_EXEMPTION);
+        }
+        RefreezePolicy policy = globalFreeze.refreezePolicy();
+        switch (policy.mode()) {
+            case SYSTEM:
+                return finishRefreeze(
+                        context,
+                        evaluation,
+                        RefreezeDecision.Action.ALLOW_SYSTEM,
+                        0L,
+                        DecisionReason.GLOBAL_REFREEZE_FOLLOWS_SYSTEM);
+            case AFTER_WAKE: {
+                long delayMs = policy.delayFor(context.wakeSource());
+                if (delayMs <= 0L) {
+                    return finishRefreeze(
+                            context,
+                            evaluation,
+                            RefreezeDecision.Action.ALLOW_SYSTEM,
+                            0L,
+                            DecisionReason.GLOBAL_REFREEZE_FOLLOWS_SYSTEM);
+                }
+                return finishRefreeze(
+                        context,
+                        evaluation,
+                        RefreezeDecision.Action.SCHEDULE_REFREEZE,
+                        delayMs,
+                        DecisionReason.GLOBAL_REFREEZE_SCHEDULED);
+            }
+            case DISABLED:
+                return finishRefreeze(
+                        context,
+                        evaluation,
+                        RefreezeDecision.Action.DISABLE_REFREEZE,
+                        0L,
+                        DecisionReason.GLOBAL_REFREEZE_DISABLED);
+            default:
+                throw new AssertionError(policy.mode());
         }
     }
 
@@ -667,12 +976,12 @@ public final class ResidencyDecisionEngine {
                 || reason == DecisionReason.SYSTEM_MODE;
     }
 
-    private static long cooldownFor(AppResidencyPolicy policy, WakeSource source) {
+    private static long cooldownFor(WakePolicy policy, WakeSource source) {
         WakeChannelPolicy channel;
         if (source == WakeSource.PACKET) {
-            channel = policy.wakePolicy().packet();
+            channel = policy.packet();
         } else if (source == WakeSource.ALARM) {
-            channel = policy.wakePolicy().alarm();
+            channel = policy.alarm();
         } else {
             return 0L;
         }
