@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.Menu;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.core.graphics.ColorUtils;
 import com.frostwork.bgenhance.R;
 import com.frostwork.bgenhance.ui.UiUtils;
 import com.google.android.material.chip.Chip;
@@ -27,13 +28,15 @@ final class ResidencyFilterChips {
                     context,
                     com.google.android.material.R.attr.colorPrimaryContainer,
                     R.color.brand_soft);
-            int primary = UiUtils.themeColor(
+            int onContainer = UiUtils.themeColor(
                     context,
-                    androidx.appcompat.R.attr.colorPrimary,
-                    R.color.brand);
+                    com.google.android.material.R.attr.colorOnPrimaryContainer,
+                    R.color.item_title);
+            int safeText = UiUtils.ensureContrast(onContainer, container);
+            int stroke = ColorUtils.setAlphaComponent(safeText, 0x66);
             chip.setChipBackgroundColor(ColorStateList.valueOf(container));
-            chip.setChipStrokeColor(ColorStateList.valueOf(primary));
-            chip.setTextColor(primary);
+            chip.setChipStrokeColor(ColorStateList.valueOf(stroke));
+            chip.setTextColor(safeText);
         } else {
             chip.setChipBackgroundColor(ColorStateList.valueOf(context.getColor(R.color.card_bg)));
             chip.setChipStrokeColor(ColorStateList.valueOf(context.getColor(R.color.card_stroke)));

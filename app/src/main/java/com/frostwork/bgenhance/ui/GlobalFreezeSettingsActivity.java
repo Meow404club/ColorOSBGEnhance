@@ -365,6 +365,8 @@ public final class GlobalFreezeSettingsActivity extends AppCompatActivity {
         int activeTint = customVisual ? muted : primary;
         freezeSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
         freezeSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
+        freezeSlider.setTickActiveTintList(ColorStateList.valueOf(
+                UiUtils.ensureContrast(getColor(R.color.card_bg), activeTint)));
 
         switch (level) {
             case POWER_SAVING:
@@ -405,6 +407,7 @@ public final class GlobalFreezeSettingsActivity extends AppCompatActivity {
         FreezePolicy freeze = config.freezePolicy();
         boolean neverFreeze = freeze.fullExemption();
         freezeScopeValue.setText(buildFreezeScopeSummary(config));
+        freezeScopeValue.setTextColor(UiUtils.accentTextColor(this));
 
         if (neverFreeze) {
             wakeValue.setText(R.string.freeze_inactive_under_never);
@@ -412,8 +415,7 @@ public final class GlobalFreezeSettingsActivity extends AppCompatActivity {
             refreezeValue.setText(R.string.freeze_inactive_under_never);
             refreezeValue.setTextColor(getColor(R.color.item_summary));
         } else {
-            int primary = UiUtils.themeColor(
-                    this, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+            int primary = UiUtils.accentTextColor(this);
             wakeValue.setText(buildWakeSummary(config.wakePolicy()));
             wakeValue.setTextColor(primary);
             refreezeValue.setText(buildRefreezeSummary(config.refreezePolicy()));

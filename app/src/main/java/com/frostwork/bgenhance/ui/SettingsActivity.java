@@ -507,7 +507,7 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void refreshAxisSummaries() {
-        int primary = UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+        int primary = UiUtils.accentTextColor(this);
         int muted = getColor(R.color.item_summary);
 
         GlobalPolicyPresets.KillLevel killLevel = GlobalPolicyPresets.deriveGlobalKillLevel(
@@ -550,8 +550,7 @@ public final class SettingsActivity extends AppCompatActivity {
                     : getString(R.string.residency_home_count, count));
             status.setTextColor(count == 0
                     ? getColor(R.color.item_summary)
-                    : UiUtils.themeColor(
-                            this, androidx.appcompat.R.attr.colorPrimary, R.color.brand));
+                    : UiUtils.accentTextColor(this));
         } catch (RuntimeException exception) {
             status.setText(R.string.residency_home_unavailable);
             status.setTextColor(getColor(R.color.status_error_text));

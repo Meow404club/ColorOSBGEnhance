@@ -60,7 +60,7 @@
                 android:background="@drawable/bg_notice_info"
                 android:padding="14dp"
                 android:text="@string/master_disabled_banner"
-                android:textColor="?attr/colorPrimary"
+                android:textColor="@color/status_info_text"
                 android:textSize="13sp"
                 android:visibility="gone" />
 

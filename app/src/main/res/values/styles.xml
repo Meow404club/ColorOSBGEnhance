@@ -181,7 +181,7 @@
         <item name="trackColorActive">?attr/colorPrimary</item>
         <item name="trackColorInactive">@color/divider</item>
         <item name="thumbColor">?attr/colorPrimary</item>
-        <item name="tickColorActive">@color/card_bg</item>
+        <item name="tickColorActive">?attr/colorOnPrimary</item>
         <item name="tickColorInactive">@color/item_summary</item>
     </style>
 

@@ -10,4 +10,5 @@
     android:paddingStart="18dp"
     android:paddingEnd="18dp"
     android:textAlignment="center"
-    android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.DropdownOption" />
+    android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.DropdownOption"
+    android:textColor="@color/selector_dropdown_option_text" />

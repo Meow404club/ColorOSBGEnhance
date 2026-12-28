@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -38,6 +39,47 @@ public final class UiUtils {
 
     public static int themeColor(Context context, int attrRes, int fallbackColorRes) {
         return MaterialColors.getColor(context, attrRes, context.getColor(fallbackColorRes));
+    }
+
+    /**
+     * Resolves the theme accent color for text drawn on card surfaces while guaranteeing WCAG AA
+     * contrast (>= 4.5:1) even under bright OEM dynamic color palettes.
+     */
+    public static int accentTextColor(Context context) {
+        int primary = themeColor(context, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+        int cardBackground = context.getColor(R.color.card_bg);
+        return ensureContrast(primary, cardBackground);
+    }
+
+    /**
+     * Returns {@code foreground} unchanged if it already meets WCAG AA contrast (>= 4.5:1) on
+     * {@code background}; otherwise smoothly adjusts luminance toward black or white (preserving
+     * hue) until contrast reaches at least 4.5:1.
+     */
+    public static int ensureContrast(int foreground, int background) {
+        int opaqueBg = ColorUtils.setAlphaComponent(background, 0xFF);
+        int opaqueFg = ColorUtils.setAlphaComponent(foreground, 0xFF);
+        if (ColorUtils.calculateContrast(opaqueFg, opaqueBg) >= 4.5d) {
+            return opaqueFg;
+        }
+        int target = ColorUtils.calculateContrast(Color.BLACK, opaqueBg)
+                >= ColorUtils.calculateContrast(Color.WHITE, opaqueBg)
+                ? Color.BLACK
+                : Color.WHITE;
+        float low = 0f;
+        float high = 1f;
+        int best = target;
+        for (int step = 0; step < 10; step++) {
+            float mid = (low + high) * 0.5f;
+            int candidate = ColorUtils.blendARGB(opaqueFg, target, mid);
+            if (ColorUtils.calculateContrast(candidate, opaqueBg) >= 4.5d) {
+                best = candidate;
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        return best;
     }
 
     public static void applyWindowStyle(Activity activity) {

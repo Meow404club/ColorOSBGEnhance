@@ -688,6 +688,8 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         int activeTint = customVisual ? muted : primary;
         killSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
         killSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
+        killSlider.setTickActiveTintList(ColorStateList.valueOf(
+                UiUtils.ensureContrast(getColor(R.color.card_bg), activeTint)));
     }
 
     private void renderFreezeCard() {
@@ -748,6 +750,8 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         int activeTint = customVisual ? muted : primary;
         freezeSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
         freezeSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
+        freezeSlider.setTickActiveTintList(ColorStateList.valueOf(
+                UiUtils.ensureContrast(getColor(R.color.card_bg), activeTint)));
 
         switch (level) {
             case POWER_SAVING:
@@ -872,7 +876,7 @@ public final class ResidencyPolicyActivity extends AppCompatActivity {
         valueView.setText(display);
         valueView.setTextColor(inactiveUnderNever
                 ? getColor(R.color.item_summary)
-                : UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand));
+                : UiUtils.accentTextColor(this));
         findViewById(sectionRowId(section)).setContentDescription(getString(
                 R.string.residency_section_row_accessibility,
                 getString(sectionTitle(section)),

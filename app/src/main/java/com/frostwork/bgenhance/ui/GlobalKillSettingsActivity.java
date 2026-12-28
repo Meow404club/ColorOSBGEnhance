@@ -337,6 +337,8 @@ public final class GlobalKillSettingsActivity extends AppCompatActivity {
         int activeTint = customVisual ? muted : primary;
         killSlider.setTrackActiveTintList(ColorStateList.valueOf(activeTint));
         killSlider.setThumbTintList(ColorStateList.valueOf(activeTint));
+        killSlider.setTickActiveTintList(ColorStateList.valueOf(
+                UiUtils.ensureContrast(getColor(R.color.card_bg), activeTint)));
 
         if (level == GlobalPolicyPresets.KillLevel.NONE || enabledCount == 0) {
             statusBadge.setBackgroundResource(R.drawable.bg_residency_badge_neutral);
@@ -377,8 +379,7 @@ public final class GlobalKillSettingsActivity extends AppCompatActivity {
             view.setTextColor(getColor(R.color.item_summary));
         } else {
             view.setText(getString(R.string.global_kill_count_badge, enabled, visible));
-            view.setTextColor(UiUtils.themeColor(
-                    this, androidx.appcompat.R.attr.colorPrimary, R.color.brand));
+            view.setTextColor(UiUtils.accentTextColor(this));
         }
     }
 

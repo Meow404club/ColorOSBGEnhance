@@ -13,7 +13,7 @@
     <color name="brand_soft">#FFEAF2FF</color>
     <color name="field_bg">#FFF0F2F7</color>
     <color name="dropdown_ripple">#281B64D6</color>
-    <color name="warning">#FFA66000</color>
+    <color name="warning">#FF9A5600</color>
     <color name="error">#FFC62828</color>
     <color name="risk_badge_recommended">#FF14633D</color>
     <color name="risk_badge_medium">#FF8A5100</color>
@@ -46,7 +46,7 @@
     <color name="status_success_bg">#FFE4F5EC</color>
     <color name="status_success_text">#FF14633D</color>
     <color name="status_info_bg">#FFEAF2FF</color>
-    <color name="status_info_text">#FF1B64D6</color>
+    <color name="status_info_text">#FF1657BD</color>
     <color name="status_warning_bg">#FFFFEBC4</color>
     <color name="status_error_bg">#FFFCE8E6</color>
     <color name="status_error_text">#FFA62020</color>

@@ -42,8 +42,7 @@ public final class StatsOverviewView extends LinearLayout {
         observedCount = addMetric(
                 metricsRow,
                 R.string.stats_metric_observed,
-                UiUtils.themeColor(context, com.google.android.material.R.attr.colorPrimary,
-                        R.color.brand));
+                UiUtils.accentTextColor(context));
         addVerticalDivider(metricsRow);
         blockedCount = addMetric(
                 metricsRow,
