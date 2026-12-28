@@ -91,9 +91,6 @@ public final class ResidencyUiLayoutTest {
     public void homepageSwitchRowsExposeOneNamedAccessibilityAction() {
         View home = inflate(R.layout.activity_settings);
         assertSingleSwitchAction(home, R.id.row_master, R.id.switch_master);
-        assertSingleSwitchAction(home, R.id.row_periodic, R.id.switch_periodic);
-        assertSingleSwitchAction(home, R.id.row_oguard_kill, R.id.switch_oguard_kill);
-        assertSingleSwitchAction(home, R.id.row_oguard_stop, R.id.switch_oguard_stop);
         assertSingleSwitchAction(home, R.id.row_dry_run, R.id.switch_dry_run);
 
         View policy = inflate(R.layout.activity_residency_policy);

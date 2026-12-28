@@ -570,21 +570,21 @@ final class DiagnosticsRowsAdapter
             if (HookTargetIds.DIAGNOSTICS_BRIDGE_STARTUP.equals(target)) {
                 return R.string.diagnostics_hook_bridge_startup;
             }
-            if (HookTargetIds.ATHENA_PERIODIC.equals(target)) return R.string.periodic_title;
-            if (HookTargetIds.ATHENA_ONEKEY_BG.equals(target)) return R.string.athena_onekey_bg_title;
-            if (HookTargetIds.ATHENA_DEEP_CLEAR.equals(target)) return R.string.athena_deep_clear_title;
-            if (HookTargetIds.ATHENA_AI_BATTERY_CLEAR.equals(target)) return R.string.athena_ai_battery_clear_title;
-            if (HookTargetIds.ATHENA_EXTERNAL_CLEAR.equals(target)) return R.string.athena_external_clear_title;
-            if (HookTargetIds.OGUARD_KILL.equals(target)) return R.string.oguard_kill_title;
-            if (HookTargetIds.OGUARD_FORCE_STOP.equals(target)) return R.string.oguard_stop_title;
+            if (HookTargetIds.ATHENA_PERIODIC.equals(target)) return R.string.diagnostics_detail_kill_periodic;
+            if (HookTargetIds.ATHENA_ONEKEY_BG.equals(target)) return R.string.diagnostics_detail_kill_onekey_bg;
+            if (HookTargetIds.ATHENA_DEEP_CLEAR.equals(target)) return R.string.diagnostics_detail_kill_deep_clear;
+            if (HookTargetIds.ATHENA_AI_BATTERY_CLEAR.equals(target)) return R.string.diagnostics_detail_kill_ai_battery_clear;
+            if (HookTargetIds.ATHENA_EXTERNAL_CLEAR.equals(target)) return R.string.diagnostics_detail_kill_external_clear;
+            if (HookTargetIds.OGUARD_KILL.equals(target)) return R.string.diagnostics_detail_kill_oguard_kill;
+            if (HookTargetIds.OGUARD_FORCE_STOP.equals(target)) return R.string.diagnostics_detail_kill_oguard_stop;
             if (HookTargetIds.FAST_CLEAR_DISPATCH.equals(target)) return R.string.fast_clear_nav_title;
-            if (HookTargetIds.TOURNAMENT.equals(target)) return R.string.tournament_title;
+            if (HookTargetIds.TOURNAMENT.equals(target)) return R.string.diagnostics_detail_kill_tournament;
             if (HookTargetIds.MEMORY_GUARD_DISPATCH.equals(target)) return R.string.memory_nav_title;
             if (HookTargetIds.OSENSE_GROUP_CLEAN.equals(target)) return R.string.nirvana_nav_title;
             if (HookTargetIds.OSENSE_PROCESS_KILL.equals(target)) return R.string.osense_per_process_title;
-            if (HookTargetIds.HANS_FREEZE_DISPATCH.equals(target)) return R.string.freeze_nav_title;
+            if (HookTargetIds.HANS_FREEZE_DISPATCH.equals(target)) return R.string.diagnostics_detail_freeze_normal;
             if (HookTargetIds.HANS_FAST_FREEZE_DISPATCH.equals(target)) return R.string.hans_fast_freeze_support_title;
-            if (HookTargetIds.ANDROID_FREEZE.equals(target)) return R.string.android_freeze_title;
+            if (HookTargetIds.ANDROID_FREEZE.equals(target)) return R.string.diagnostics_detail_freeze_android;
             if (HookTargetIds.HANS_WAKE_DISPATCH.equals(target)) return R.string.hans_wake_support_title;
             if (HookTargetIds.ALARM_WAKE_DELIVERY.equals(target)) return R.string.alarm_wake_delivery_support_title;
             if (HookTargetIds.HANS_RESOURCE_DISPATCH.equals(target)) return R.string.hans_resource_support_title;

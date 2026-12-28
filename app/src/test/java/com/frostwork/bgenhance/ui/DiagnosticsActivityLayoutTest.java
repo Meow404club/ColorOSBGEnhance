@@ -558,35 +558,28 @@ public final class DiagnosticsActivityLayoutTest {
     }
 
     private static void assertMatchesHomepageSegments(Context context) {
-        View homepage = LayoutInflater.from(context)
-                .inflate(R.layout.activity_settings, null, false);
         View diagnostics = LayoutInflater.from(context)
                 .inflate(R.layout.activity_diagnostics, null, false);
-        MaterialButtonToggleGroup homepageGroup = homepage.findViewById(R.id.preset_group);
         MaterialButtonToggleGroup diagnosticsGroup =
                 diagnostics.findViewById(R.id.diagnostics_tabs);
-        homepageGroup.check(R.id.button_preset_balanced);
         diagnosticsGroup.check(R.id.diagnostics_tab_applications);
 
-        MaterialButton expected = homepage.findViewById(R.id.button_preset_balanced);
         MaterialButton actual = diagnostics.findViewById(
                 R.id.diagnostics_tab_applications);
-        assertEquals(expected.getMinWidth(), actual.getMinWidth());
-        assertEquals(expected.getMaxLines(), actual.getMaxLines());
+        MaterialButton peer = diagnostics.findViewById(
+                R.id.diagnostics_tab_behaviors);
+        assertEquals(peer.getMinWidth(), actual.getMinWidth());
+        assertEquals(peer.getMaxLines(), actual.getMaxLines());
         assertEquals(2, actual.getMinLines());
-        assertEquals(expected.getPaddingStart(), actual.getPaddingStart());
-        assertEquals(expected.getPaddingEnd(), actual.getPaddingEnd());
-        assertEquals(expected.getTextSize(), actual.getTextSize(), 0.01f);
-        assertEquals(expected.getCurrentTextColor(), actual.getCurrentTextColor());
-        assertSameColorStates(expected.getBackgroundTintList(), actual.getBackgroundTintList());
-        assertSameColorStates(expected.getStrokeColor(), actual.getStrokeColor());
+        assertEquals(peer.getPaddingStart(), actual.getPaddingStart());
+        assertEquals(peer.getPaddingEnd(), actual.getPaddingEnd());
+        assertEquals(peer.getTextSize(), actual.getTextSize(), 0.01f);
+        assertSameColorStates(peer.getBackgroundTintList(), actual.getBackgroundTintList());
+        assertSameColorStates(peer.getStrokeColor(), actual.getStrokeColor());
         android.graphics.RectF bounds = new android.graphics.RectF(0f, 0f, 100f, 100f);
-        float expectedRadius = expected.getShapeAppearanceModel()
-                .getTopLeftCornerSize().getCornerSize(bounds);
         float actualRadius = actual.getShapeAppearanceModel()
                 .getTopLeftCornerSize().getCornerSize(bounds);
         assertTrue(actualRadius > 0f);
-        assertEquals(expectedRadius, actualRadius, 0.01f);
     }
 
     private static void assertSameColorStates(

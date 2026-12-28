@@ -3,6 +3,8 @@
     android:id="@+id/row_freeze"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:minHeight="@dimen/setting_row_min_height"
@@ -37,14 +39,14 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/freeze_nav_title"
+            android:text="@string/global_freeze_title"
             android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="@string/freeze_nav_summary"
+            android:text="@string/global_freeze_home_summary"
             android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
     </LinearLayout>
 
@@ -53,7 +55,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="4dp"
-        android:text="@string/none_enabled"
+        android:text="@string/freeze_level_system"
         android:textColor="@color/item_summary"
         android:textSize="12sp" />
 

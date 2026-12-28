@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/page_bg">
@@ -42,6 +41,7 @@
                 android:text="@string/page_subtitle"
                 android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
 
+            <!-- Hero Status Card (absorbs Paused & Dry-Run states with zero layout jump) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_hero_status"
                 android:layout_width="match_parent"
@@ -106,6 +106,8 @@
                         android:id="@+id/row_master"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:importantForAccessibility="no"
@@ -163,30 +165,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                android:id="@+id/banner_master_disabled"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_spacing"
-                android:background="@drawable/bg_notice_info"
-                android:padding="14dp"
-                android:text="@string/master_disabled_banner"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/banner_dry_run"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_spacing"
-                android:background="@drawable/bg_notice_warning"
-                android:padding="14dp"
-                android:text="@string/dry_run_banner"
-                android:textColor="@color/banner_warning_text"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
+            <!-- Runtime Statistics Card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_home_stats"
                 android:layout_width="match_parent"
@@ -217,85 +196,18 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_spacing">
-
-                <include layout="@layout/view_nav_residency" />
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_spacing">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="@dimen/card_padding">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/preset_title"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
-
-                    <com.google.android.material.button.MaterialButtonToggleGroup
-                        android:id="@+id/preset_group"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        app:checkedButton="@id/button_preset_balanced"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/button_preset_balanced"
-                            style="@style/Widget.ColorOSBgEnhance.SegmentedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/preset_balanced" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/button_preset_strong"
-                            style="@style/Widget.ColorOSBgEnhance.SegmentedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/preset_strong" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/button_preset_custom"
-                            style="@style/Widget.ColorOSBgEnhance.SegmentedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/preset_custom" />
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
-
-                    <TextView
-                        android:id="@+id/text_preset_summary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="@string/preset_summary_balanced"
-                        android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
+            <!-- Section 1: Global Configuration (Independent Anti-Kill + Bidirectional Freeze) -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginTop="18dp"
                 android:layout_marginBottom="8dp"
-                android:text="@string/basic_title"
+                android:text="@string/home_global_section"
                 android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SectionLabel" />
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_home_global"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -304,163 +216,110 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <include layout="@layout/view_row_periodic" />
+                    <include layout="@layout/view_nav_global_kill" />
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginStart="16dp"
+                        android:layout_marginStart="66dp"
                         android:layout_marginEnd="16dp"
                         android:background="@color/divider" />
 
-                    <include layout="@layout/view_row_oguard_kill" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginEnd="16dp"
-                        android:background="@color/divider" />
-
-                    <include layout="@layout/view_row_oguard_stop" />
+                    <include layout="@layout/view_nav_freeze" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <LinearLayout
-                android:id="@+id/custom_advanced_section"
+            <!-- Section 2: Per-App Overrides (Highest Priority) -->
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginTop="18dp"
-                    android:layout_marginBottom="8dp"
-                    android:text="@string/advanced_title"
-                    android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SectionLabel" />
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <include layout="@layout/view_nav_fast_clear" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="66dp"
-                            android:layout_marginEnd="16dp"
-                            android:background="@color/divider" />
-
-                        <include layout="@layout/view_nav_system_clear" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="66dp"
-                            android:layout_marginEnd="16dp"
-                            android:background="@color/divider" />
-
-                        <include layout="@layout/view_nav_memory" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="66dp"
-                            android:layout_marginEnd="16dp"
-                            android:background="@color/divider" />
-
-                        <include layout="@layout/view_nav_nirvana" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="66dp"
-                            android:layout_marginEnd="16dp"
-                            android:background="@color/divider" />
-
-                        <include layout="@layout/view_nav_freeze" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/home_apps_section"
+                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SectionLabel" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <include layout="@layout/view_nav_residency" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Section 3: Debug & Safety -->
+            <TextView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_spacing">
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/home_debug_section"
+                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SectionLabel" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
                 <LinearLayout
+                    android:id="@+id/row_dry_run"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:importantForAccessibility="no"
+                    android:minHeight="@dimen/setting_row_min_height"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="12dp">
+
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="14dp"
+                        android:background="@drawable/bg_residency_badge_neutral"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:padding="0dp">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_home_observe" />
+                    </FrameLayout>
 
                     <LinearLayout
-                        android:id="@+id/row_dry_run"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:importantForAccessibility="no"
-                        android:minHeight="@dimen/setting_row_min_height"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingTop="12dp"
-                        android:paddingEnd="16dp"
-                        android:paddingBottom="12dp">
+                        android:layout_weight="1"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
 
-                        <FrameLayout
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_marginEnd="14dp"
-                            android:background="@drawable/bg_residency_badge_neutral"
-                            android:importantForAccessibility="noHideDescendants"
-                            android:padding="0dp">
-
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="@null"
-                                android:src="@drawable/ic_home_observe" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
+                        <TextView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:importantForAccessibility="noHideDescendants"
-                            android:orientation="vertical"
-                            android:paddingEnd="12dp">
+                            android:text="@string/dry_run_title"
+                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/dry_run_title"
-                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.SettingTitle" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/dry_run_summary"
-                                android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switch_dry_run"
-                            android:layout_width="wrap_content"
+                        <TextView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:contentDescription="@string/dry_run_title"
-                            android:showText="false" />
+                            android:layout_marginTop="2dp"
+                            android:text="@string/dry_run_summary"
+                            android:textAppearance="@style/TextAppearance.ColorOSBgEnhance.Summary" />
                     </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_dry_run"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/dry_run_title"
+                        android:showText="false" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

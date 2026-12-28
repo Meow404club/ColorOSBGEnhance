@@ -3,21 +3,20 @@ package com.frostwork.bgenhance.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import androidx.appcompat.app.AlertDialog;
 import com.frostwork.bgenhance.ModuleSettings;
 import com.frostwork.bgenhance.R;
-import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.frostwork.bgenhance.ui.residency.ResidencyAppsActivity;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import java.util.Map;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -26,8 +25,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowActivity;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
@@ -39,152 +38,108 @@ public final class SettingsProtectionControlsTest {
     }
 
     @Test
-    public void strongPresetConfirmsBeforeOneAtomicWriteAndDoesNotRepeat() {
+    public void homePortalNavigatesDirectlyToIndependentGlobalKillFreezeAndAppsPages() {
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class)
                 .setup()
                 .get();
-        int revisionBefore = ModuleSettings.getConfigRevision(activity);
-        Map<String, Boolean> strongValues = SettingsActivity.presetValues(activity, true);
+        ShadowActivity shadow = Shadow.extract(activity);
 
-        activity.findViewById(R.id.button_preset_strong).performClick();
+        activity.findViewById(R.id.row_global_kill).performClick();
+        Intent killIntent = shadow.getNextStartedActivity();
+        assertNotNull(killIntent);
+        assertEquals(new ComponentName(activity, GlobalKillSettingsActivity.class),
+                killIntent.getComponent());
 
-        AlertDialog firstConfirmation = (AlertDialog) ShadowDialog.getLatestDialog();
-        assertNotNull(firstConfirmation);
-        assertTrue(firstConfirmation.isShowing());
-        assertEquals(ModuleSettings.PRESET_BALANCED, ModuleSettings.getLocalString(
-                activity, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED));
-        assertEquals(revisionBefore, ModuleSettings.getConfigRevision(activity));
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.all()) {
-            if (Boolean.TRUE.equals(strongValues.get(spec.prefKey))) {
-                assertEquals(ModuleSettings.defaultFor(spec.prefKey),
-                        ModuleSettings.getLocalBoolean(activity, spec.prefKey));
-            }
-        }
+        activity.findViewById(R.id.row_freeze).performClick();
+        Intent freezeIntent = shadow.getNextStartedActivity();
+        assertNotNull(freezeIntent);
+        assertEquals(new ComponentName(activity, GlobalFreezeSettingsActivity.class),
+                freezeIntent.getComponent());
 
-        firstConfirmation.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-
-        assertEquals(ModuleSettings.PRESET_BALANCED, ModuleSettings.getLocalString(
-                activity, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED));
-        assertEquals(revisionBefore, ModuleSettings.getConfigRevision(activity));
-        assertEquals(R.id.button_preset_balanced,
-                ((MaterialButtonToggleGroup) activity.findViewById(R.id.preset_group))
-                        .getCheckedButtonId());
-
-        activity.findViewById(R.id.button_preset_strong).performClick();
-        AlertDialog secondConfirmation = (AlertDialog) ShadowDialog.getLatestDialog();
-        assertFalse(firstConfirmation == secondConfirmation);
-        secondConfirmation.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-
-        assertEquals(ModuleSettings.PRESET_STRONG, ModuleSettings.getLocalString(
-                activity, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED));
-        assertEquals(revisionBefore + 1, ModuleSettings.getConfigRevision(activity));
-        int confirmed = 0;
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.all()) {
-            if (!Boolean.TRUE.equals(strongValues.get(spec.prefKey))) continue;
-            assertTrue(ModuleSettings.getLocalBoolean(activity, spec.prefKey));
-            if (FeatureCatalog.needsRiskConfirmation(spec)) {
-                confirmed++;
-                assertTrue(ModuleSettings.prefs(activity).getBoolean(
-                        FeatureCatalog.riskConfirmationKey(spec), false));
-            }
-        }
-        assertEquals(4, confirmed);
-
-        activity.findViewById(R.id.button_preset_balanced).performClick();
-        int shownDialogs = ShadowDialog.getShownDialogs().size();
-        activity.findViewById(R.id.button_preset_strong).performClick();
-
-        assertEquals(shownDialogs, ShadowDialog.getShownDialogs().size());
-        assertEquals(ModuleSettings.PRESET_STRONG, ModuleSettings.getLocalString(
-                activity, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED));
+        activity.findViewById(R.id.row_residency).performClick();
+        Intent appsIntent = shadow.getNextStartedActivity();
+        assertNotNull(appsIntent);
+        assertEquals(new ComponentName(activity, ResidencyAppsActivity.class),
+                appsIntent.getComponent());
         activity.finish();
     }
 
     @Test
-    public void strongPresetConfirmationCountsAllNewlyEnabledRiskItems() {
+    public void homePortalDisplaysSynchronizedDualAxisSummariesAndZeroJumpHeroStates() {
+        Context context = RuntimeEnvironment.getApplication();
+        ModuleSettings.ensureDefaults(context);
+        ModuleSettings.setGlobalFreezeConfig(
+                context,
+                GlobalPolicyPresets.globalFreezeConfig(
+                        GlobalPolicyPresets.FreezeLevel.POWER_SAVING));
+
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class)
                 .setup()
                 .get();
-        Map<String, Boolean> strongValues = SettingsActivity.presetValues(activity, true);
-        FeatureCatalog.FeatureSpec alreadyConfirmed = null;
-        int newlyEnabledRiskCount = 0;
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.all()) {
-            if (!Boolean.TRUE.equals(strongValues.get(spec.prefKey))
-                    || !FeatureCatalog.needsRiskConfirmation(spec)
-                    || ModuleSettings.getLocalBoolean(activity, spec.prefKey)) {
-                continue;
-            }
-            newlyEnabledRiskCount++;
-            if (alreadyConfirmed == null) alreadyConfirmed = spec;
-        }
-        assertNotNull(alreadyConfirmed);
-        assertTrue(newlyEnabledRiskCount > 1);
-        ModuleSettings.prefs(activity).edit()
-                .putBoolean(FeatureCatalog.riskConfirmationKey(alreadyConfirmed), true)
-                .commit();
 
-        activity.findViewById(R.id.button_preset_strong).performClick();
+        // Global Kill summary matches GlobalPolicyPresets (default Standard = 3 / visible).
+        int visibleKill = FeatureCatalog.killSpecs().size();
+        assertEquals(
+                activity.getString(R.string.global_kill_preset_with_count,
+                        activity.getString(R.string.kill_level_standard), 3, visibleKill),
+                ((TextView) activity.findViewById(R.id.status_global_kill)).getText().toString());
+        // Global Freeze summary matches bidirectional GlobalFreezeConfig.
+        assertEquals(
+                activity.getString(R.string.freeze_level_power_saving),
+                ((TextView) activity.findViewById(R.id.status_freeze)).getText().toString());
+        // Empty per-app list clearly states all apps follow global.
+        assertEquals(
+                activity.getString(R.string.residency_home_empty),
+                ((TextView) activity.findViewById(R.id.status_residency)).getText().toString());
 
-        AlertDialog confirmation = (AlertDialog) ShadowDialog.getLatestDialog();
-        TextView message = confirmation.findViewById(android.R.id.message);
-        assertNotNull(message);
-        assertEquals(activity.getString(
-                R.string.preset_risk_dialog_message, newlyEnabledRiskCount),
-                message.getText().toString());
-        confirmation.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
+        // Hero absorbs Dry-Run & Paused states with zero popping banners on Home.
+        assertNull(activity.findViewById(R.id.banner_master_disabled));
+        assertNull(activity.findViewById(R.id.banner_dry_run));
+
+        activity.renderHeadline(HomeDiagnosticsStatus.HeadlineState.ACTIVE);
+        assertEquals(activity.getString(R.string.status_active),
+                ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString());
+
+        activity.findViewById(R.id.row_dry_run).performClick();
+        activity.renderHeadline(HomeDiagnosticsStatus.HeadlineState.ACTIVE);
+        assertEquals(activity.getString(R.string.status_active_dry_run),
+                ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString());
+        assertEquals(View.VISIBLE,
+                activity.findViewById(R.id.text_module_summary).getVisibility());
+
+        activity.findViewById(R.id.row_master).performClick();
+        activity.renderHeadline(HomeDiagnosticsStatus.HeadlineState.ACTIVE);
+        assertEquals(activity.getString(R.string.status_paused),
+                ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString());
         activity.finish();
     }
 
     @Test
-    public void masterOffLocksProtectionEditorsButKeepsResidencyConfigurationAvailable() {
+    public void masterOffLocksGlobalEditorsAndDryRunButKeepsAppPoliciesAvailable() {
         Context context = RuntimeEnvironment.getApplication();
         ModuleSettings.prefs(context).edit()
                 .putBoolean(ModuleSettings.KEY_MASTER_ENABLE, false)
                 .putBoolean(ModuleSettings.KEY_DRY_RUN, true)
-                .putBoolean(ModuleSettings.KEY_PERIODIC, true)
-                .putString(ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_CUSTOM)
                 .commit();
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class)
                 .setup()
                 .get();
 
-        assertEquals(View.VISIBLE,
-                activity.findViewById(R.id.banner_master_disabled).getVisibility());
-        assertEquals(View.GONE, activity.findViewById(R.id.banner_dry_run).getVisibility());
-        MaterialButtonToggleGroup presets = activity.findViewById(R.id.preset_group);
-        assertFalse(presets.isEnabled());
-        for (int index = 0; index < presets.getChildCount(); index++) {
-            assertFalse(presets.getChildAt(index).isEnabled());
-        }
-        assertFalse(((MaterialSwitch) activity.findViewById(R.id.switch_periodic)).isEnabled());
+        assertFalse(activity.findViewById(R.id.row_global_kill).isEnabled());
+        assertFalse(activity.findViewById(R.id.row_freeze).isEnabled());
+        assertEquals(0.55f, activity.findViewById(R.id.card_home_global).getAlpha(), 0f);
         assertFalse(((MaterialSwitch) activity.findViewById(R.id.switch_dry_run)).isEnabled());
         assertFalse(activity.findViewById(R.id.row_dry_run).isEnabled());
-        for (int rowId : new int[] {
-                R.id.row_fast_clear, R.id.row_system_clear,
-                R.id.row_memory, R.id.row_nirvana, R.id.row_freeze
-        }) {
-            assertFalse(activity.findViewById(rowId).isEnabled());
-        }
-        assertEquals(0.55f, activity.findViewById(R.id.custom_advanced_section).getAlpha(), 0f);
         assertTrue(activity.findViewById(R.id.row_residency).isEnabled());
         assertTrue(ModuleSettings.getLocalBoolean(activity, ModuleSettings.KEY_DRY_RUN));
-        assertTrue(ModuleSettings.getLocalBoolean(activity, ModuleSettings.KEY_PERIODIC));
 
         activity.findViewById(R.id.row_master).performClick();
 
-        assertEquals(View.GONE,
-                activity.findViewById(R.id.banner_master_disabled).getVisibility());
-        assertEquals(View.VISIBLE, activity.findViewById(R.id.banner_dry_run).getVisibility());
-        assertTrue(presets.isEnabled());
-        for (int index = 0; index < presets.getChildCount(); index++) {
-            assertTrue(presets.getChildAt(index).isEnabled());
-        }
-        assertTrue(((MaterialSwitch) activity.findViewById(R.id.switch_periodic)).isEnabled());
+        assertTrue(activity.findViewById(R.id.row_global_kill).isEnabled());
+        assertTrue(activity.findViewById(R.id.row_freeze).isEnabled());
+        assertEquals(1f, activity.findViewById(R.id.card_home_global).getAlpha(), 0f);
         assertTrue(((MaterialSwitch) activity.findViewById(R.id.switch_dry_run)).isEnabled());
         assertTrue(activity.findViewById(R.id.row_dry_run).isEnabled());
-        assertEquals(1f, activity.findViewById(R.id.custom_advanced_section).getAlpha(), 0f);
         activity.finish();
     }
 
@@ -271,7 +226,8 @@ public final class SettingsProtectionControlsTest {
         notice.setVisibility(View.GONE);
         ModuleSettings.prefs(context).edit()
                 .putLong(ModuleSettings.KEY_CONFIG_UPDATED_AT,
-                        System.currentTimeMillis() - FeatureSettingsActivity.PENDING_NOTICE_GRACE_MS - 500L)
+                        System.currentTimeMillis()
+                                - FeatureSettingsActivity.PENDING_NOTICE_GRACE_MS - 500L)
                 .commit();
         activity.renderEffectNoticeMessage(R.string.effect_config_pending);
         assertEquals(View.VISIBLE, notice.getVisibility());

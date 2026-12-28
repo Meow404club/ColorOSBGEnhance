@@ -55,15 +55,6 @@ public final class SettingsUiAccessibilityTest {
                 activity, R.id.row_master, R.id.switch_master,
                 R.string.master_title, R.string.master_summary);
         assertCompleteSwitch(
-                activity, R.id.row_periodic, R.id.switch_periodic,
-                R.string.periodic_title, R.string.periodic_summary);
-        assertCompleteSwitch(
-                activity, R.id.row_oguard_kill, R.id.switch_oguard_kill,
-                R.string.oguard_kill_title, R.string.oguard_kill_summary);
-        assertCompleteSwitch(
-                activity, R.id.row_oguard_stop, R.id.switch_oguard_stop,
-                R.string.oguard_stop_title, R.string.oguard_stop_summary);
-        assertCompleteSwitch(
                 activity, R.id.row_dry_run, R.id.switch_dry_run,
                 R.string.dry_run_title, R.string.dry_run_summary);
         activity.finish();
@@ -180,24 +171,18 @@ public final class SettingsUiAccessibilityTest {
     }
 
     @Test
-    public void protectionPresetsPreserveRuntimeControlSwitches() {
-        Context context = RuntimeEnvironment.getApplication();
-        ModuleSettings.prefs(context).edit()
-                .putBoolean(ModuleSettings.KEY_MASTER_ENABLE, false)
-                .putBoolean(ModuleSettings.KEY_DRY_RUN, true)
-                .putBoolean(ModuleSettings.KEY_VERBOSE_LOG, true)
-                .commit();
+    public void killPresetsNeverModifyRuntimeControlSwitches() {
+        Map<String, Boolean> values = GlobalPolicyPresets.killPresetValues(
+                GlobalPolicyPresets.KillLevel.STRONG, target -> false);
 
-        Map<String, Boolean> values = SettingsActivity.presetValues(context, true);
-
-        assertFalse(values.get(ModuleSettings.KEY_MASTER_ENABLE));
-        assertTrue(values.get(ModuleSettings.KEY_DRY_RUN));
-        assertTrue(values.get(ModuleSettings.KEY_VERBOSE_LOG));
-        assertTrue(values.get(ModuleSettings.KEY_FAST_CAMERA_START));
+        assertFalse(values.containsKey(ModuleSettings.KEY_MASTER_ENABLE));
+        assertFalse(values.containsKey(ModuleSettings.KEY_DRY_RUN));
+        assertFalse(values.containsKey(ModuleSettings.KEY_VERBOSE_LOG));
+        assertTrue(Boolean.TRUE.equals(values.get(ModuleSettings.KEY_FAST_CAMERA_START)));
     }
 
     @Test
-    public void unavailablePrimaryHookCanBeTurnedOffButCannotBeReenabled() {
+    public void unavailableBasicHookOnBasicFeaturePageCanBeTurnedOffButNotReenabled() {
         Context context = RuntimeEnvironment.getApplication();
         ModuleSettings.prefs(context).edit()
                 .putBoolean(ModuleSettings.KEY_MASTER_ENABLE, true)
@@ -205,38 +190,21 @@ public final class SettingsUiAccessibilityTest {
                 .putBoolean(ModuleSettings.KEY_OGUARD_KILL, true)
                 .putBoolean(ModuleSettings.KEY_OGUARD_FORCE_STOP, false)
                 .commit();
-        SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class)
-                .setup()
-                .get();
-        String bootId = "current-boot";
-        int revision = ModuleSettings.getConfigRevision(activity);
-        HomeDiagnosticsStatus status = HomeDiagnosticsStatus.evaluate(
-                Arrays.asList(
-                        process(BridgeContract.PROCESS_SYSTEM_SERVER, bootId),
-                        process(BridgeContract.PROCESS_ATHENA, bootId),
-                        config(BridgeContract.PROCESS_SYSTEM_SERVER, bootId, revision),
-                        config(BridgeContract.PROCESS_ATHENA, bootId, revision),
-                        hook(HookTargetIds.ATHENA_PERIODIC, "FAILED_FAIL_OPEN", bootId),
-                        hook(HookTargetIds.OGUARD_KILL, "UNSUPPORTED", bootId),
-                        hook(HookTargetIds.OGUARD_FORCE_STOP, "INSTALLED", bootId)),
-                bootId,
-                revision,
-                BuildConfig.VERSION_CODE);
+        SettingSwitchRow disabledRow = new SettingSwitchRow(themedContext(1f));
+        disabledRow.bind(FeatureCatalog.forGroup(FeatureCatalog.GROUP_BASIC).get(0), false);
+        disabledRow.showUnsupported();
+        MaterialSwitch disabledSwitch = findFirst(disabledRow, MaterialSwitch.class);
+        assertNotNull(disabledSwitch);
+        assertFalse(disabledSwitch.isChecked());
+        assertFalse(disabledSwitch.isEnabled());
 
-        activity.applyHomeDiagnosticsStatus(status);
-
-        MaterialSwitch periodic = activity.findViewById(R.id.switch_periodic);
-        MaterialSwitch kill = activity.findViewById(R.id.switch_oguard_kill);
-        MaterialSwitch forceStop = activity.findViewById(R.id.switch_oguard_stop);
-        assertFalse(periodic.isEnabled());
-        assertTrue(kill.isChecked());
-        assertTrue(kill.isEnabled());
-        assertTrue(forceStop.isEnabled());
-
-        activity.findViewById(R.id.row_oguard_kill).performClick();
-        assertFalse(kill.isChecked());
-        assertFalse(kill.isEnabled());
-        activity.finish();
+        SettingSwitchRow enabledRow = new SettingSwitchRow(themedContext(1f));
+        enabledRow.bind(FeatureCatalog.forGroup(FeatureCatalog.GROUP_BASIC).get(1), true);
+        enabledRow.showUnsupported();
+        MaterialSwitch enabledSwitch = findFirst(enabledRow, MaterialSwitch.class);
+        assertNotNull(enabledSwitch);
+        assertTrue(enabledSwitch.isChecked());
+        assertTrue(enabledSwitch.isEnabled());
     }
 
     @Test
@@ -253,17 +221,28 @@ public final class SettingsUiAccessibilityTest {
     }
 
     @Test
-    public void loadingStatusKeepsSummaryHiddenToPreventHeaderHeightJump() {
+    public void loadingStatusKeepsSummaryHiddenInitiallyAndPreservesKnownHeadlineWithoutFlicker() {
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class)
-                .setup()
+                .create()
                 .get();
 
+        // Initial load before any headline is known shows checking with hidden summary.
         activity.renderHomeDiagnostics(HomeDiagnosticsViewModel.State.loading());
-
         assertEquals(activity.getString(R.string.status_checking),
                 ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString());
         assertEquals(View.GONE,
                 activity.findViewById(R.id.text_module_summary).getVisibility());
+
+        // Once a headline is rendered, subsequent refresh LOADING preserves it without flicker.
+        HomeDiagnosticsViewModel.State ready = HomeDiagnosticsViewModel.State.content(
+                RecentBehaviorStats.fromAggregateRows(Collections.emptyList(), false),
+                new DiagnosticsQuery.HookStatePage(Collections.emptyList(), ""));
+        activity.renderHomeDiagnostics(ready);
+        String resolvedHeadline =
+                ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString();
+        activity.renderHomeDiagnostics(HomeDiagnosticsViewModel.State.loading());
+        assertEquals(resolvedHeadline,
+                ((TextView) activity.findViewById(R.id.text_module_status)).getText().toString());
         activity.finish();
     }
 

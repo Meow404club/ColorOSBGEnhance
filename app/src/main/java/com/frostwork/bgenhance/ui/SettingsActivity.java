@@ -1,63 +1,53 @@
 package com.frostwork.bgenhance.ui;
 
-import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.transition.AutoTransition;
-import androidx.transition.TransitionManager;
 import com.frostwork.bgenhance.BuildConfig;
-import com.frostwork.bgenhance.HookTargetIds;
 import com.frostwork.bgenhance.ModuleApplication;
 import com.frostwork.bgenhance.ModuleSettings;
 import com.frostwork.bgenhance.R;
+import com.frostwork.bgenhance.residency.config.GlobalFreezeConfig;
 import com.frostwork.bgenhance.residency.model.ResidencyPolicyDocument;
 import com.frostwork.bgenhance.residency.runtime.ResidencyHookRequirements;
 import com.frostwork.bgenhance.ui.residency.ResidencyAppsActivity;
 import com.frostwork.bgenhance.ui.residency.ResidencyRuleStore;
-import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
+/**
+ * Hierarchical single-page Home Portal:
+ * Hero status + Diagnostics overview + Global Anti-Kill & Bidirectional Global Freeze +
+ * Per-App Overrides (highest priority) + Dry-Run safety control.
+ */
 public final class SettingsActivity extends AppCompatActivity {
     static final long PENDING_NOTICE_GRACE_MS = 2_500L;
     private static final long SETTLED_REFRESH_DELAY_MS = 600L;
 
     private MaterialSwitch masterSwitch;
-    private MaterialSwitch periodicSwitch;
-    private MaterialSwitch oguardKillSwitch;
-    private MaterialSwitch oguardStopSwitch;
     private MaterialSwitch dryRunSwitch;
-    private MaterialButtonToggleGroup presetGroup;
-    private TextView presetSummary;
     private MaterialCardView heroCard;
     private ImageView statusIcon;
     private TextView statusTitle;
     private TextView statusSummary;
-    private TextView dryRunBanner;
-    private TextView masterDisabledBanner;
     private TextView effectNotice;
-    private View customAdvancedSection;
-    private ViewGroup settingsContent;
+    private View globalCard;
+    private View rowGlobalKill;
+    private View rowGlobalFreeze;
+    private TextView statusGlobalKill;
+    private TextView statusGlobalFreeze;
     private StatsOverviewView statsOverview;
     private HomeDiagnosticsViewModel homeDiagnostics;
     private HomeDiagnosticsStatus lastHomeDiagnosticsStatus;
-    private AlertDialog activeDialog;
+    private HomeDiagnosticsStatus.HeadlineState lastHeadline;
     private boolean binding;
     private boolean resumedOnce;
     private long lastLocalEditElapsedMs;
@@ -117,7 +107,6 @@ public final class SettingsActivity extends AppCompatActivity {
     protected void onDestroy() {
         ModuleApplication.removeStateListener(moduleStateListener);
         cancelSettledRefresh();
-        dismissActiveDialog();
         if (homeDiagnostics != null) homeDiagnostics.close();
         super.onDestroy();
     }
@@ -136,255 +125,68 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void bindViews() {
-        settingsContent = findViewById(R.id.settings_content);
         heroCard = findViewById(R.id.card_hero_status);
         statusIcon = findViewById(R.id.icon_module_status);
         masterSwitch = findViewById(R.id.switch_master);
-        periodicSwitch = findViewById(R.id.switch_periodic);
-        oguardKillSwitch = findViewById(R.id.switch_oguard_kill);
-        oguardStopSwitch = findViewById(R.id.switch_oguard_stop);
         dryRunSwitch = findViewById(R.id.switch_dry_run);
         setSwitchAccessibility(masterSwitch, R.string.master_title, R.string.master_summary);
-        setSwitchAccessibility(periodicSwitch, R.string.periodic_title, R.string.periodic_summary);
-        setSwitchAccessibility(
-                oguardKillSwitch, R.string.oguard_kill_title, R.string.oguard_kill_summary);
-        setSwitchAccessibility(
-                oguardStopSwitch, R.string.oguard_stop_title, R.string.oguard_stop_summary);
         setSwitchAccessibility(dryRunSwitch, R.string.dry_run_title, R.string.dry_run_summary);
-        presetGroup = findViewById(R.id.preset_group);
-        presetSummary = findViewById(R.id.text_preset_summary);
         statusTitle = findViewById(R.id.text_module_status);
         statusSummary = findViewById(R.id.text_module_summary);
-        dryRunBanner = findViewById(R.id.banner_dry_run);
-        masterDisabledBanner = findViewById(R.id.banner_master_disabled);
         effectNotice = findViewById(R.id.text_effect_notice);
-        customAdvancedSection = findViewById(R.id.custom_advanced_section);
+        globalCard = findViewById(R.id.card_home_global);
+        rowGlobalKill = findViewById(R.id.row_global_kill);
+        rowGlobalFreeze = findViewById(R.id.row_freeze);
+        statusGlobalKill = findViewById(R.id.status_global_kill);
+        statusGlobalFreeze = findViewById(R.id.status_freeze);
         statsOverview = findViewById(R.id.home_stats_overview);
 
         float fontScale = getResources().getConfiguration().fontScale;
+        HomeResponsiveRows.adaptNavigationRow(
+                rowGlobalKill, R.id.text_container_global_kill, R.id.status_global_kill, fontScale);
+        HomeResponsiveRows.adaptNavigationRow(
+                rowGlobalFreeze, R.id.text_container_freeze, R.id.status_freeze, fontScale);
         HomeResponsiveRows.adaptResidencyRow(findViewById(R.id.row_residency), fontScale);
-        HomeResponsiveRows.adaptNavigationRow(
-                findViewById(R.id.row_fast_clear),
-                R.id.text_container_fast_clear, R.id.status_fast_clear, fontScale);
-        HomeResponsiveRows.adaptNavigationRow(
-                findViewById(R.id.row_system_clear),
-                R.id.text_container_system_clear, R.id.status_system_clear, fontScale);
-        HomeResponsiveRows.adaptNavigationRow(
-                findViewById(R.id.row_memory),
-                R.id.text_container_memory, R.id.status_memory, fontScale);
-        HomeResponsiveRows.adaptNavigationRow(
-                findViewById(R.id.row_nirvana),
-                R.id.text_container_nirvana, R.id.status_nirvana, fontScale);
-        HomeResponsiveRows.adaptNavigationRow(
-                findViewById(R.id.row_freeze),
-                R.id.text_container_freeze, R.id.status_freeze, fontScale);
     }
 
     private void bindListeners() {
         findViewById(R.id.row_master).setOnClickListener(v -> masterSwitch.toggle());
-        findViewById(R.id.row_periodic).setOnClickListener(v -> {
-            if (periodicSwitch.isEnabled()) periodicSwitch.toggle();
-        });
-        findViewById(R.id.row_oguard_kill).setOnClickListener(v -> {
-            if (oguardKillSwitch.isEnabled()) oguardKillSwitch.toggle();
-        });
-        findViewById(R.id.row_oguard_stop).setOnClickListener(v -> {
-            if (oguardStopSwitch.isEnabled()) oguardStopSwitch.toggle();
-        });
         findViewById(R.id.row_dry_run).setOnClickListener(v -> {
             if (dryRunSwitch.isEnabled()) dryRunSwitch.toggle();
         });
 
         masterSwitch.setOnCheckedChangeListener((button, checked) ->
-                persistBoolean(ModuleSettings.KEY_MASTER_ENABLE, checked, false));
-        periodicSwitch.setOnCheckedChangeListener((button, checked) ->
-                persistBoolean(ModuleSettings.KEY_PERIODIC, checked, true));
-        oguardKillSwitch.setOnCheckedChangeListener((button, checked) ->
-                persistBoolean(ModuleSettings.KEY_OGUARD_KILL, checked, true));
-        oguardStopSwitch.setOnCheckedChangeListener((button, checked) ->
-                persistBoolean(ModuleSettings.KEY_OGUARD_FORCE_STOP, checked, true));
+                persistBoolean(ModuleSettings.KEY_MASTER_ENABLE, checked));
         dryRunSwitch.setOnCheckedChangeListener((button, checked) ->
-                persistBoolean(ModuleSettings.KEY_DRY_RUN, checked, false));
+                persistBoolean(ModuleSettings.KEY_DRY_RUN, checked));
 
-        presetGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked || binding) return;
-            if (checkedId == R.id.button_preset_balanced) {
-                requestPreset(ModuleSettings.PRESET_BALANCED);
-            } else if (checkedId == R.id.button_preset_strong) {
-                requestPreset(ModuleSettings.PRESET_STRONG);
-            } else if (checkedId == R.id.button_preset_custom) {
-                boolean saved = ModuleSettings.setString(
-                        this,
-                        ModuleSettings.KEY_ACTIVE_PRESET,
-                        ModuleSettings.PRESET_CUSTOM);
-                if (saved) markLocalEdit();
-                animateLayoutChange();
-                refreshAll();
-                if (!saved) {
-                    Snackbar.make(
-                            findViewById(android.R.id.content),
-                            R.string.settings_save_failed,
-                            Snackbar.LENGTH_LONG).show();
-                }
-            }
-        });
-
-        bindNavigation(R.id.row_fast_clear, FeatureCatalog.GROUP_FAST_CLEAR);
-        bindNavigation(R.id.row_system_clear, FeatureCatalog.GROUP_SYSTEM_CLEAR);
-        bindNavigation(R.id.row_memory, FeatureCatalog.GROUP_MEMORY);
-        bindNavigation(R.id.row_nirvana, FeatureCatalog.GROUP_NIRVANA);
-        bindNavigation(R.id.row_freeze, FeatureCatalog.GROUP_FREEZE);
         findViewById(R.id.card_home_stats).setOnClickListener(v ->
                 startActivity(new Intent(this, DiagnosticsActivity.class)));
+        rowGlobalKill.setOnClickListener(v -> {
+            if (v.isEnabled()) {
+                startActivity(new Intent(this, GlobalKillSettingsActivity.class));
+            }
+        });
+        rowGlobalFreeze.setOnClickListener(v -> {
+            if (v.isEnabled()) {
+                startActivity(new Intent(this, GlobalFreezeSettingsActivity.class));
+            }
+        });
         findViewById(R.id.row_residency).setOnClickListener(v ->
                 startActivity(new Intent(this, ResidencyAppsActivity.class)));
     }
 
-    private void bindNavigation(int viewId, String group) {
-        findViewById(viewId).setOnClickListener(v -> {
-            if (!v.isEnabled()) return;
-            Intent intent = new Intent(this, FeatureSettingsActivity.class);
-            intent.putExtra(FeatureSettingsActivity.EXTRA_GROUP, group);
-            startActivity(intent);
-        });
-    }
-
-    private void persistBoolean(String key, boolean checked, boolean customPreset) {
+    private void persistBoolean(String key, boolean checked) {
         if (binding) return;
-        String previousPreset = ModuleSettings.getLocalString(
-                this, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED);
-        boolean switchedToCustom = customPreset
-                && !ModuleSettings.PRESET_CUSTOM.equals(previousPreset);
-        boolean saved;
-        if (customPreset) {
-            Map<String, Boolean> values = new LinkedHashMap<>();
-            values.put(key, checked);
-            saved = ModuleSettings.setValues(
-                    this, values, ModuleSettings.PRESET_CUSTOM);
-        } else {
-            saved = ModuleSettings.setBoolean(this, key, checked);
-        }
+        boolean saved = ModuleSettings.setBoolean(this, key, checked);
         if (!saved) {
             Snackbar.make(findViewById(android.R.id.content), R.string.settings_save_failed,
                     Snackbar.LENGTH_LONG).show();
         } else {
             markLocalEdit();
-            if (switchedToCustom) {
-                animateLayoutChange();
-                Snackbar.make(findViewById(android.R.id.content),
-                        R.string.preset_switched_custom, Snackbar.LENGTH_SHORT).show();
-            }
         }
         refreshAll();
         scheduleSettledRefresh();
-    }
-
-    private void requestPreset(String preset) {
-        if (!ModuleSettings.PRESET_STRONG.equals(preset)) {
-            applyPreset(preset);
-            return;
-        }
-        Map<String, Boolean> values = presetValues(this, true);
-        List<FeatureCatalog.FeatureSpec> pending = new ArrayList<>();
-        int newlyEnabledRiskCount = 0;
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.all()) {
-            boolean newlyEnabledRisk = Boolean.TRUE.equals(values.get(spec.prefKey))
-                    && FeatureCatalog.needsRiskConfirmation(spec)
-                    && !ModuleSettings.getLocalBoolean(this, spec.prefKey);
-            if (!newlyEnabledRisk) continue;
-            newlyEnabledRiskCount++;
-            if (!ModuleSettings.prefs(this).getBoolean(
-                    FeatureCatalog.riskConfirmationKey(spec), false)) {
-                pending.add(spec);
-            }
-        }
-        if (pending.isEmpty()) {
-            applyPreset(preset);
-            return;
-        }
-
-        refreshAll();
-        dismissActiveDialog();
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.preset_risk_dialog_title)
-                .setMessage(getString(
-                        R.string.preset_risk_dialog_message, newlyEnabledRiskCount))
-                .setNegativeButton(R.string.cancel, (d, which) -> refreshAll())
-                .setPositiveButton(R.string.apply_anyway, (d, which) -> {
-                    if (!applyPreset(ModuleSettings.PRESET_STRONG)) return;
-                    android.content.SharedPreferences.Editor editor =
-                            ModuleSettings.prefs(this).edit();
-                    for (FeatureCatalog.FeatureSpec spec : pending) {
-                        editor.putBoolean(FeatureCatalog.riskConfirmationKey(spec), true);
-                    }
-                    editor.apply();
-                })
-                .setOnCancelListener(d -> refreshAll())
-                .create();
-        dialog.setOnDismissListener(d -> {
-            if (activeDialog == dialog) activeDialog = null;
-        });
-        activeDialog = dialog;
-        dialog.show();
-    }
-
-    private boolean applyPreset(String preset) {
-        String previousPreset = ModuleSettings.getLocalString(
-                this, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED);
-        Map<String, Boolean> previousValues = snapshotAllBooleanSettings();
-
-        binding = true;
-        boolean strong = ModuleSettings.PRESET_STRONG.equals(preset);
-        Map<String, Boolean> values = presetValues(this, strong);
-        boolean saved = ModuleSettings.setValues(this, values, preset);
-        if (saved) markLocalEdit();
-        binding = false;
-        animateLayoutChange();
-        refreshAll();
-        scheduleSettledRefresh();
-        int message = saved ? R.string.preset_applied : R.string.settings_save_failed;
-        String text = saved
-                ? getString(message, getString(strong
-                        ? R.string.preset_strong : R.string.preset_balanced))
-                : getString(message);
-        Snackbar snackbar = Snackbar.make(
-                findViewById(android.R.id.content),
-                text,
-                saved ? Snackbar.LENGTH_LONG : Snackbar.LENGTH_LONG);
-        if (saved && (!previousPreset.equals(preset) || !previousValues.equals(values))) {
-            snackbar.setAction(R.string.undo, view -> restoreSnapshot(
-                    previousValues, previousPreset));
-        }
-        snackbar.show();
-        return saved;
-    }
-
-    private Map<String, Boolean> snapshotAllBooleanSettings() {
-        Map<String, Boolean> snapshot = new LinkedHashMap<>();
-        for (String key : ModuleSettings.defaults().keySet()) {
-            snapshot.put(key, ModuleSettings.getLocalBoolean(this, key));
-        }
-        return snapshot;
-    }
-
-    private void restoreSnapshot(Map<String, Boolean> values, String preset) {
-        if (isFinishing() || isDestroyed()) return;
-        boolean restored = ModuleSettings.setValues(this, values, preset);
-        if (restored) markLocalEdit();
-        animateLayoutChange();
-        refreshAll();
-        scheduleSettledRefresh();
-        Snackbar.make(
-                findViewById(android.R.id.content),
-                restored ? R.string.preset_undone : R.string.settings_save_failed,
-                Snackbar.LENGTH_SHORT).show();
-    }
-
-    private void animateLayoutChange() {
-        if (settingsContent == null || !settingsContent.isLaidOut()) return;
-        AutoTransition transition = new AutoTransition();
-        transition.setDuration(180L);
-        TransitionManager.beginDelayedTransition(settingsContent, transition);
     }
 
     private void markLocalEdit() {
@@ -435,79 +237,38 @@ public final class SettingsActivity extends AppCompatActivity {
         return remaining;
     }
 
-    private void dismissActiveDialog() {
-        if (activeDialog != null) {
-            if (activeDialog.isShowing()) activeDialog.dismiss();
-            activeDialog = null;
-        }
-    }
-
-    static Map<String, Boolean> presetValues(Context context, boolean strong) {
-        Map<String, Boolean> values = new LinkedHashMap<>();
-        for (String key : ModuleSettings.defaults().keySet()) {
-            boolean value = ModuleSettings.defaultFor(key);
-            if (ModuleSettings.KEY_FAST_CAMERA_START.equals(key)
-                    || ModuleSettings.KEY_FAST_GAME_START.equals(key)
-                    || ModuleSettings.KEY_TOURNAMENT.equals(key)
-                    || ModuleSettings.KEY_MEMORY_FORCE.equals(key)) {
-                value = strong;
-            }
-            if (ModuleSettings.KEY_MASTER_ENABLE.equals(key)
-                    || ModuleSettings.KEY_DRY_RUN.equals(key)
-                    || ModuleSettings.KEY_VERBOSE_LOG.equals(key)) {
-                value = ModuleSettings.getLocalBoolean(context, key);
-            }
-            values.put(key, value);
-        }
-        return values;
-    }
-
     private void refreshAll() {
         binding = true;
-        masterSwitch.setChecked(ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_MASTER_ENABLE));
-        periodicSwitch.setChecked(ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_PERIODIC));
-        oguardKillSwitch.setChecked(ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_OGUARD_KILL));
-        oguardStopSwitch.setChecked(ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_OGUARD_FORCE_STOP));
-        dryRunSwitch.setChecked(ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_DRY_RUN));
-        String preset = ModuleSettings.getLocalString(
-                this, ModuleSettings.KEY_ACTIVE_PRESET, ModuleSettings.PRESET_BALANCED);
-        if (ModuleSettings.PRESET_STRONG.equals(preset)) {
-            presetGroup.check(R.id.button_preset_strong);
-            presetSummary.setText(R.string.preset_summary_strong);
-        } else if (ModuleSettings.PRESET_CUSTOM.equals(preset)) {
-            presetGroup.check(R.id.button_preset_custom);
-            presetSummary.setText(R.string.preset_summary_custom);
-        } else {
-            presetGroup.check(R.id.button_preset_balanced);
-            presetSummary.setText(R.string.preset_summary_balanced);
-        }
+        masterSwitch.setChecked(
+                ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_MASTER_ENABLE));
+        dryRunSwitch.setChecked(
+                ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_DRY_RUN));
         binding = false;
 
-        boolean custom = ModuleSettings.PRESET_CUSTOM.equals(preset);
-        customAdvancedSection.setVisibility(custom ? View.VISIBLE : View.GONE);
-
         boolean master = masterSwitch.isChecked();
-        refreshProtectionEditorAvailability(master);
-        refreshBasicSwitchAvailability(master, lastHomeDiagnosticsStatus);
-        dryRunBanner.setVisibility(master && dryRunSwitch.isChecked() ? View.VISIBLE : View.GONE);
-        masterDisabledBanner.setVisibility(master ? View.GONE : View.VISIBLE);
-
-        refreshNavigationCounts();
+        refreshControlAvailability(master);
+        if (lastHeadline != null) {
+            renderHeadline(lastHeadline);
+        }
+        refreshAxisSummaries();
         refreshResidencySummary();
         homeDiagnostics.load();
     }
 
     void renderHomeDiagnostics(HomeDiagnosticsViewModel.State state) {
         if (state.status == HomeDiagnosticsViewModel.Status.LOADING) {
-            statusTitle.setText(R.string.status_checking);
-            statusSummary.setVisibility(View.GONE);
-            applyHeroTone(HeroTone.NEUTRAL);
+            if (lastHeadline == null) {
+                statusTitle.setText(R.string.status_checking);
+                statusSummary.setVisibility(View.GONE);
+                applyHeroTone(HeroTone.NEUTRAL);
+            }
             statsOverview.bindLoading(getString(R.string.home_stats_loading), true);
             effectNotice.setVisibility(View.GONE);
             return;
         }
         statusSummary.setVisibility(View.VISIBLE);
         if (state.status == HomeDiagnosticsViewModel.Status.ERROR) {
+            lastHeadline = null;
             statusTitle.setText(R.string.status_unavailable);
             statusSummary.setText(R.string.status_unavailable_summary);
             applyHeroTone(HeroTone.ERROR);
@@ -518,13 +279,14 @@ public final class SettingsActivity extends AppCompatActivity {
 
         int localRevision = ModuleSettings.getConfigRevision(this);
         ResidencyPolicyDocument residency = safeResidencyPolicy();
+        GlobalFreezeConfig globalFreeze = safeGlobalFreezeConfig();
         HomeDiagnosticsStatus status = HomeDiagnosticsStatus.evaluate(
                 state.hookStates.items,
                 ModuleApplication.diagnosticsBootId(),
                 localRevision,
                 residency.policyRevision(),
                 BuildConfig.VERSION_CODE,
-                enabledHookTargets(residency));
+                enabledHookTargets(residency, globalFreeze));
         applyHomeDiagnosticsStatus(status);
         boolean serviceConnected = ModuleApplication.isServiceConnected();
         boolean localConfigSynced = ModuleApplication.isConfigSynced(this);
@@ -552,6 +314,7 @@ public final class SettingsActivity extends AppCompatActivity {
                 && noticeMessage == R.string.effect_restart_required) {
             noticeMessage = 0;
         }
+        lastHeadline = headline;
         renderHeadline(headline);
         statsOverview.bind(
                 state.stats.observed,
@@ -568,6 +331,14 @@ public final class SettingsActivity extends AppCompatActivity {
             return ModuleSettings.getResidencyPolicy(this);
         } catch (RuntimeException ignored) {
             return ResidencyPolicyDocument.empty();
+        }
+    }
+
+    private GlobalFreezeConfig safeGlobalFreezeConfig() {
+        try {
+            return ModuleSettings.getGlobalFreezeConfig(this);
+        } catch (RuntimeException ignored) {
+            return GlobalFreezeConfig.followSystem();
         }
     }
 
@@ -625,11 +396,16 @@ public final class SettingsActivity extends AppCompatActivity {
     void renderHeadline(HomeDiagnosticsStatus.HeadlineState headline) {
         statusSummary.setVisibility(View.VISIBLE);
         boolean master = masterSwitch != null && masterSwitch.isChecked();
+        boolean dryRun = dryRunSwitch != null && dryRunSwitch.isChecked();
         if (headline == HomeDiagnosticsStatus.HeadlineState.ACTIVE) {
             if (!master) {
                 statusTitle.setText(R.string.status_paused);
                 statusSummary.setText(R.string.status_paused_summary);
                 applyHeroTone(HeroTone.PAUSED);
+            } else if (dryRun) {
+                statusTitle.setText(R.string.status_active_dry_run);
+                statusSummary.setText(R.string.status_active_dry_run_summary);
+                applyHeroTone(HeroTone.WARNING);
             } else {
                 statusTitle.setText(R.string.status_active);
                 statusSummary.setVisibility(View.GONE);
@@ -700,93 +476,64 @@ public final class SettingsActivity extends AppCompatActivity {
 
     void applyHomeDiagnosticsStatus(HomeDiagnosticsStatus status) {
         lastHomeDiagnosticsStatus = status;
-        refreshBasicSwitchAvailability(masterSwitch.isChecked(), status);
-        refreshNavigationCounts();
+        refreshAxisSummaries();
     }
 
-    private void refreshBasicSwitchAvailability(
-            boolean masterEnabled, HomeDiagnosticsStatus status) {
-        updateBasicSwitch(
-                periodicSwitch, R.id.row_periodic, HookTargetIds.ATHENA_PERIODIC,
-                masterEnabled, status);
-        updateBasicSwitch(
-                oguardKillSwitch, R.id.row_oguard_kill, HookTargetIds.OGUARD_KILL,
-                masterEnabled, status);
-        updateBasicSwitch(
-                oguardStopSwitch, R.id.row_oguard_stop, HookTargetIds.OGUARD_FORCE_STOP,
-                masterEnabled, status);
+    private void refreshControlAvailability(boolean masterEnabled) {
+        rowGlobalKill.setEnabled(masterEnabled);
+        rowGlobalFreeze.setEnabled(masterEnabled);
+        globalCard.setAlpha(masterEnabled ? 1f : 0.55f);
+
+        dryRunSwitch.setEnabled(masterEnabled);
+        View dryRunRow = findViewById(R.id.row_dry_run);
+        dryRunRow.setEnabled(masterEnabled);
+        dryRunRow.setAlpha(masterEnabled ? 1f : 0.55f);
     }
 
-    private void refreshProtectionEditorAvailability(boolean masterEnabled) {
-        presetGroup.setEnabled(masterEnabled);
-        for (int index = 0; index < presetGroup.getChildCount(); index++) {
-            presetGroup.getChildAt(index).setEnabled(masterEnabled);
-        }
-        updateEditableRow(dryRunSwitch, R.id.row_dry_run, masterEnabled);
-        int[] navigationRows = {
-                R.id.row_fast_clear, R.id.row_system_clear,
-                R.id.row_memory, R.id.row_nirvana, R.id.row_freeze
-        };
-        for (int rowId : navigationRows) {
-            View row = findViewById(rowId);
-            row.setEnabled(masterEnabled);
-        }
-        customAdvancedSection.setAlpha(masterEnabled ? 1f : 0.55f);
-    }
-
-    private void updateEditableRow(MaterialSwitch switchView, int rowId, boolean editable) {
-        switchView.setEnabled(editable);
-        View row = findViewById(rowId);
-        row.setEnabled(editable);
-        row.setAlpha(editable ? 1f : 0.55f);
-    }
-
-    private void updateBasicSwitch(
-            MaterialSwitch switchView,
-            int rowId,
-            String hookTargetId,
-            boolean masterEnabled,
-            HomeDiagnosticsStatus status) {
-        boolean unavailable = status != null
-                && status.isPrimaryHookExplicitlyUnavailable(hookTargetId);
-        boolean editable = masterEnabled && (switchView.isChecked() || !unavailable);
-        switchView.setEnabled(editable);
-        View row = findViewById(rowId);
-        row.setEnabled(editable);
-        row.setAlpha(editable ? 1f : 0.55f);
-    }
-
-    private Set<String> enabledHookTargets(ResidencyPolicyDocument residency) {
+    private Set<String> enabledHookTargets(
+            ResidencyPolicyDocument residency, GlobalFreezeConfig globalFreeze) {
         if (!ModuleSettings.getLocalBoolean(this, ModuleSettings.KEY_MASTER_ENABLE)) {
             return Collections.emptySet();
         }
         Set<String> result = new LinkedHashSet<>();
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.all()) {
+        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.killSpecs()) {
             if (isHookNotApplicable(spec.hookTargetId)) continue;
             if (ModuleSettings.getLocalBoolean(this, spec.prefKey)) {
                 result.add(spec.hookTargetId);
             }
         }
-        result.addAll(ResidencyHookRequirements.forDocument(residency));
+        result.addAll(ResidencyHookRequirements.forDocument(residency, globalFreeze));
         return result;
     }
 
-    private void refreshNavigationCounts() {
-        setGroupCount(R.id.status_fast_clear, FeatureCatalog.GROUP_FAST_CLEAR);
-        setGroupCount(R.id.status_system_clear, FeatureCatalog.GROUP_SYSTEM_CLEAR);
-        setGroupCount(R.id.status_memory, FeatureCatalog.GROUP_MEMORY);
-        setGroupCount(R.id.status_nirvana, FeatureCatalog.GROUP_NIRVANA);
-        setGroupCount(R.id.status_freeze, FeatureCatalog.GROUP_FREEZE);
-    }
+    private void refreshAxisSummaries() {
+        int primary = UiUtils.themeColor(this, androidx.appcompat.R.attr.colorPrimary, R.color.brand);
+        int muted = getColor(R.color.item_summary);
 
-    private void setGroupCount(int textId, String group) {
-        int count = 0;
-        for (FeatureCatalog.FeatureSpec spec : FeatureCatalog.forGroup(group)) {
-            if (isHookNotApplicable(spec.hookTargetId)) continue;
-            if (ModuleSettings.getLocalBoolean(this, spec.prefKey)) count++;
+        GlobalPolicyPresets.KillLevel killLevel = GlobalPolicyPresets.deriveGlobalKillLevel(
+                this, this::isHookNotApplicable);
+        int killEnabled = GlobalPolicyPresets.countEnabled(
+                this, FeatureCatalog.killSpecs(), this::isHookNotApplicable);
+        int killVisible = GlobalPolicyPresets.countVisible(
+                FeatureCatalog.killSpecs(), this::isHookNotApplicable);
+        if (killLevel == GlobalPolicyPresets.KillLevel.NONE || killEnabled == 0) {
+            statusGlobalKill.setText(R.string.kill_level_none);
+            statusGlobalKill.setTextColor(muted);
+        } else {
+            statusGlobalKill.setText(getString(
+                    R.string.global_kill_preset_with_count,
+                    GlobalPolicyPresets.killLevelLabel(this, killLevel),
+                    killEnabled,
+                    killVisible));
+            statusGlobalKill.setTextColor(primary);
         }
-        ((TextView) findViewById(textId)).setText(count == 0
-                ? getString(R.string.none_enabled) : getString(R.string.enabled_count, count));
+
+        GlobalFreezeConfig globalFreeze = safeGlobalFreezeConfig();
+        GlobalPolicyPresets.FreezeLevel freezeLevel =
+                GlobalPolicyPresets.deriveFreezeLevel(globalFreeze);
+        statusGlobalFreeze.setText(GlobalPolicyPresets.freezeLevelLabel(this, freezeLevel));
+        statusGlobalFreeze.setTextColor(
+                freezeLevel == GlobalPolicyPresets.FreezeLevel.SYSTEM_DEFAULT ? muted : primary);
     }
 
     private boolean isHookNotApplicable(String hookTargetId) {
@@ -801,8 +548,13 @@ public final class SettingsActivity extends AppCompatActivity {
             status.setText(count == 0
                     ? getString(R.string.residency_home_empty)
                     : getString(R.string.residency_home_count, count));
+            status.setTextColor(count == 0
+                    ? getColor(R.color.item_summary)
+                    : UiUtils.themeColor(
+                            this, androidx.appcompat.R.attr.colorPrimary, R.color.brand));
         } catch (RuntimeException exception) {
             status.setText(R.string.residency_home_unavailable);
+            status.setTextColor(getColor(R.color.status_error_text));
         }
     }
 }
